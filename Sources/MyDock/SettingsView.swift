@@ -14,38 +14,84 @@ final class SettingsWindow {
     func show() {
         guard let model else { return }
         if window == nil {
-            let host = NSHostingController(rootView: SettingsView().environment(model).themed())
-            // No preferredContentSize: it fights a resizable window into a layout loop.
-            host.sizingOptions = []
-            let w = NSWindow(contentViewController: host)
+            let tabs = SettingsTabs(model: model)
+            let w = NSWindow(contentViewController: tabs)
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.toolbarStyle = .preference
             w.setContentSize(NSSize(width: 560, height: 560))
             w.contentMinSize = NSSize(width: 520, height: 360)
-            w.title = "MyDock Settings"
-            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.setFrameAutosaveName("MyDockSettings")
             w.isReleasedWhenClosed = false
             window = w
         }
+        (window?.contentViewController as? SettingsTabs)?.select(model.settingsTab)
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
         if window?.frameAutosaveName.isEmpty == false, window?.frame.origin == .zero { window?.center() }
     }
 }
 
-struct SettingsView: View {
-    @Environment(AppModel.self) private var model
+/// One toolbar item per tab, the standard Settings look. The window keeps the size you drag
+/// it to; each tab's Form scrolls inside it.
+final class SettingsTabs: NSTabViewController {
+    private let model: AppModel
+    private var observing = false
 
-    var body: some View {
-        @Bindable var model = model
-        TabView(selection: $model.settingsTab) {
-            ForEach(SettingsTab.allCases) { tab in
-                page(tab)
-                    .tabItem { Label(tab.title, systemImage: tab.symbol) }
-                    .tag(tab)
+    init(model: AppModel) {
+        self.model = model
+        super.init(nibName: nil, bundle: nil)
+        tabStyle = .toolbar
+        for tab in SettingsTab.allCases {
+            let host = NSHostingController(rootView: SettingsPage(tab: tab).environment(model).themed())
+            // No preferredContentSize: it fights a resizable window into a layout loop.
+            host.sizingOptions = []
+            let item = NSTabViewItem(viewController: host)
+            item.label = tab.title
+            item.image = NSImage(systemSymbolName: tab.symbol, accessibilityDescription: tab.title)
+            item.identifier = tab.rawValue
+            addTabViewItem(item)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func select(_ tab: SettingsTab) {
+        if let i = tabViewItems.firstIndex(where: { $0.identifier as? String == tab.rawValue }), selectedTabViewItemIndex != i {
+            selectedTabViewItemIndex = i
+        }
+        view.window?.title = tab.title
+        watch()
+    }
+
+    /// Follows model.settingsTab, which Accounts links and `mydock open settings --tab` set.
+    private func watch() {
+        guard !observing else { return }
+        observing = true
+        withObservationTracking { _ = model.settingsTab } onChange: {
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.observing = false
+                self.select(self.model.settingsTab)
             }
         }
-        .noInitialFocus()
-        .frame(minWidth: 520, minHeight: 360)
+    }
+
+    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: tabViewItem)
+        guard let id = tabViewItem?.identifier as? String, let tab = SettingsTab(rawValue: id) else { return }
+        if model.settingsTab != tab { model.settingsTab = tab }
+        view.window?.title = tab.title
+    }
+}
+
+/// One tab's grouped Form.
+struct SettingsPage: View {
+    let tab: SettingsTab
+
+    var body: some View {
+        page(tab)
+            .noInitialFocus()
+            .frame(minWidth: 520, minHeight: 360)
     }
 
     @ViewBuilder

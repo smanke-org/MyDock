@@ -26,11 +26,12 @@ final class SystemStats {
     private var lastTicks: (busy: UInt64, total: UInt64)?
     private var lastNet: (inB: UInt64, outB: UInt64, at: Date)?
     private var timer: Timer?
+    private var lastDisk = Date.distantPast
 
     func start() {
         guard timer == nil else { return }
         sample()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0 / 3, repeats: true) { _ in
             MainActor.assumeIsolated { SystemStats.shared.sample() }
         }
     }
@@ -64,9 +65,11 @@ final class SystemStats {
             memoryUsed = (Double(vm.active_count) + Double(vm.wire_count) + Double(vm.compressor_page_count)) * page
         }
         // Disk
-        if let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]) {
+        // Disk space changes slowly: ask every 10 seconds, not on every CPU sample.
+        if Date().timeIntervalSince(lastDisk) > 10, let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]) {
             diskFree = Double(v.volumeAvailableCapacityForImportantUsage ?? 0)
             diskTotal = Double(v.volumeTotalCapacity ?? 0)
+            lastDisk = Date()
         }
         // Network bytes across interfaces.
         var inB: UInt64 = 0, outB: UInt64 = 0

@@ -27,9 +27,15 @@ struct DockTile: View {
         case .app(_, let bundle, let path):
             Button { model.open(app: bundle, path: path) } label: {
                 AppIcon(path: path, size: size)
-                    .overlay(alignment: .bottom) {
+                    .overlay(alignment: .top) {
+                        // A short dark line about 8 pt below the icon art, for a running app.
                         if model.running.contains(bundle) {
-                            Circle().fill(.primary).frame(width: 4, height: 4).alignmentGuide(.bottom) { $0[.top] - 4 }
+                            VStack(spacing: 4) {
+                                Color.clear.frame(width: size, height: size)
+                                Capsule().fill(Color.black.opacity(0.7)).frame(width: 12, height: 4)
+                            }
+                            .fixedSize()
+                            .allowsHitTesting(false)
                         }
                     }
             }
