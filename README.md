@@ -18,7 +18,7 @@ Requires macOS 27 or later. Free.
 ## Features
 
 - **Apps, folders and app folders.** Drag apps and folders onto the bar. Drop one app on another to make an app folder. Click a folder to browse it; drop files on it to move them in (⌥ copies).
-- **Live widgets.** Clock, Date, World Clocks, Weather, Calendar & Meetings, Reminders & Todos, Notes, Mail, System Stats, GPU, Quick Toggles, Sound, Now Playing, Photos, Pomodoro, Drink Water, Progress, Voice Memos, Emoji, Color Picker, Converter, Bookmarks, File Shelf, Downloads, Search and App Switcher.
+- **Live widgets.** Clock, Date, World Clocks, Weather, Calendar & Meetings, Reminders & Todos, Notes, Mail, System Stats, GPU, Time Machine, Quick Toggles, Sound, Now Playing, Photos, Pomodoro, Drink Water, Progress, Voice Memos, Emoji, Color Picker, Converter, Bookmarks, File Shelf, Downloads, Search and App Switcher.
 
 <p align="center"><img src="docs/images/widget-weather-light.jpg" width="420" alt="The Weather widget's panel with today's conditions and the coming days"></p>
 

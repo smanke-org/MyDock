@@ -35,7 +35,7 @@ public struct DockStyle: Codable, Equatable, Sendable {
 
 public enum WidgetKind: String, Codable, CaseIterable, Sendable {
     case clock, date, bookmarks, shelf, downloads, search, switcher
-    case worldClock, calendar, reminders, weather, nowPlaying, systemStats, gpu, toggles, audio
+    case worldClock, calendar, reminders, weather, nowPlaying, systemStats, gpu, timeMachine, toggles, audio
     case pomodoro, water, progress, notes, emoji, colorPicker, converter, voiceMemo, photos, mail
     case clipboard, screenshots, batteries, mileage, toolhud
     case github, linear, supabase, plausible, shopify, resend, dub, polar, dodo, datafast, dropbox, revenue

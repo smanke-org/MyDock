@@ -19,6 +19,7 @@ extension WidgetKind {
         case .nowPlaying: "Now Playing"
         case .systemStats: "System Stats"
         case .gpu: "GPU"
+        case .timeMachine: "Time Machine"
         case .toggles: "Quick Toggles"
         case .audio: "Sound"
         case .pomodoro: "Pomodoro"
@@ -57,6 +58,7 @@ extension WidgetKind {
         case .nowPlaying: "music.note"
         case .systemStats: "cpu"
         case .gpu: "rectangle.3.group"
+        case .timeMachine: "clock.arrow.trianglehead.counterclockwise.rotate.90"
         case .toggles: "switch.2"
         case .audio: "speaker.wave.2.fill"
         case .pomodoro: "timer"
@@ -123,6 +125,7 @@ struct WidgetTile: View {
         case .water: WaterFace(model: model, size: size)
         case .systemStats: SystemStatsFace(size: size)
         case .gpu: GPUFace(size: size)
+        case .timeMachine: TimeMachineFace(size: size)
         case .nowPlaying: NowPlayingFace(size: size)
         case .calendar: CalendarFace(size: size)
         case .batteries: BatteriesFace(size: size)
@@ -158,6 +161,7 @@ struct WidgetTile: View {
         case .nowPlaying: NowPlayingPanel()
         case .systemStats: SystemStatsPanel()
         case .gpu: GPUPanel()
+        case .timeMachine: TimeMachinePanel()
         case .toggles: TogglesPanel()
         case .audio: AudioPanel()
         case .pomodoro: PomodoroPanel(model: model)

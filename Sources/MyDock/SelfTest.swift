@@ -165,6 +165,9 @@ enum SelfTest {
             let gpu = SystemStats.gpuUtilization()
             check("GPU use reads between 0 and 100%", gpu.map { (0...1).contains($0) } ?? false)
 
+            await TimeMachine.shared.load()
+            check("Time Machine status reads without Full Disk Access", TimeMachine.shared.loaded && (!TimeMachine.shared.configured || TimeMachine.shared.destination != nil))
+
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
