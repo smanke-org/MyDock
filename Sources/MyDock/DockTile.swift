@@ -30,7 +30,7 @@ struct DockTile: View {
                     .overlay(alignment: .top) {
                         // A short dark line about 8 pt below the icon art, for a running app.
                         if model.running.contains(bundle) {
-                            VStack(spacing: 4) {
+                            VStack(spacing: 2) {
                                 Color.clear.frame(width: size, height: size)
                                 Capsule().fill(Color.black.opacity(0.7)).frame(width: 12, height: 4)
                             }

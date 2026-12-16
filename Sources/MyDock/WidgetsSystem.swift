@@ -23,6 +23,9 @@ final class SystemStats {
     var battery: Int?
     var charging = false
     var cpuHistory: [Double] = []
+    /// GPU use, 0–1, from the graphics driver's own statistics; nil when it reports none.
+    var gpu: Double?
+    var gpuHistory: [Double] = []
     private var lastTicks: (busy: UInt64, total: UInt64)?
     private var lastNet: (inB: UInt64, outB: UInt64, at: Date)?
     private var timer: Timer?
@@ -65,6 +68,11 @@ final class SystemStats {
             memoryUsed = (Double(vm.active_count) + Double(vm.wire_count) + Double(vm.compressor_page_count)) * page
         }
         // Disk
+        if let g = Self.gpuUtilization() {
+            gpu = g
+            gpuHistory.append(g)
+            if gpuHistory.count > 30 { gpuHistory.removeFirst() }
+        }
         // Disk space changes slowly: ask every 10 seconds, not on every CPU sample.
         if Date().timeIntervalSince(lastDisk) > 10, let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]) {
             diskFree = Double(v.volumeAvailableCapacityForImportantUsage ?? 0)
@@ -106,6 +114,23 @@ final class SystemStats {
         }
     }
 
+    /// "Device Utilization %" from the IOAccelerator's PerformanceStatistics: what Activity
+    /// Monitor's GPU History shows. Needs no permission. The busiest GPU wins on Macs with two.
+    static func gpuUtilization() -> Double? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+        var best: Double?
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
+            if let stats = IORegistryEntryCreateCFProperty(service, "PerformanceStatistics" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any],
+               let pct = (stats["Device Utilization %"] ?? stats["GPU Activity(%)"]) as? NSNumber {
+                best = max(best ?? 0, min(1, pct.doubleValue / 100))
+            }
+        }
+        return best
+    }
+
     static func bytes(_ b: Double) -> String { ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .memory) }
     static func rate(_ b: Double) -> String { ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file) + "/s" }
 }
@@ -129,6 +154,55 @@ struct SystemStatsFace: View {
     }
 }
 
+struct GPUFace: View {
+    let size: CGFloat
+    private var s: SystemStats { .shared }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("GPU").font(.system(size: size * 0.16, weight: .semibold)).foregroundStyle(.secondary)
+            Group {
+                if let g = s.gpu { Text(g, format: .percent.precision(.fractionLength(0))) } else { Text("—") }
+            }
+            .font(.system(size: size * 0.26, weight: .semibold, design: .rounded)).monospacedDigit()
+            Gauge(value: s.gpu ?? 0) { EmptyView() }
+                .gaugeStyle(.accessoryLinearCapacity)
+                .tint(.purple)
+                .frame(width: size * 0.7)
+        }
+        .frame(width: size, height: size)
+        .onAppear { s.start() }
+    }
+}
+
+struct GPUPanel: View {
+    private var s: SystemStats { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            Text("GPU").font(.headline)
+            if let g = s.gpu {
+                LabeledContent("In use") { Text(g, format: .percent.precision(.fractionLength(0))).monospacedDigit() }
+                HStack(alignment: .bottom, spacing: 2) {
+                    ForEach(Array(s.gpuHistory.enumerated()), id: \.offset) { _, v in
+                        RoundedRectangle(cornerRadius: 2).fill(.purple).frame(width: 8, height: max(2, 40 * v))
+                    }
+                }
+                .frame(height: 40, alignment: .bottom)
+                Text("The last 10 seconds").font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text("This Mac's graphics driver doesn't report how busy the GPU is.").foregroundStyle(.secondary)
+            }
+            Button("Open Activity Monitor") {
+                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Activity Monitor.app"))
+            }
+        }
+        .padding(Space.lg)
+        .frame(width: 300)
+        .onAppear { s.start() }
+    }
+}
+
 struct SystemStatsPanel: View {
     private var s: SystemStats { .shared }
 
@@ -142,6 +216,7 @@ struct SystemStatsPanel: View {
                 }
             }
             .frame(height: 40, alignment: .bottom)
+            if let g = s.gpu { row("GPU", g.formatted(.percent.precision(.fractionLength(0))), g) }
             row("Memory", "\(SystemStats.bytes(s.memoryUsed)) of \(SystemStats.bytes(s.memoryTotal))", s.memoryUsed / max(1, s.memoryTotal))
             row("Disk", "\(SystemStats.bytes(s.diskFree)) free", 1 - s.diskFree / max(1, s.diskTotal))
             LabeledContent("Network") {

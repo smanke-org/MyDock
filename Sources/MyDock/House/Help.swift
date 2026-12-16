@@ -78,7 +78,7 @@ enum Help {
         HelpTopic(id: "widgets", title: "Widgets", symbol: "square.grid.3x3.topleft.filled", blocks: [
             .text("Add widgets from Settings › Items › Add Widget. Most show something live on the bar and open a panel when clicked."),
             .keys([
-                ("Glance", "Clock, Date, World Clocks, Weather, Calendar, System Stats, Batteries"),
+                ("Glance", "Clock, Date, World Clocks, Weather, Calendar, System Stats, GPU, Batteries"),
                 ("Do", "Pomodoro, Drink Water, Progress, Notes, Reminders & Todos, Voice Memos"),
                 ("Find and switch", "Search, App Switcher, Bookmarks, Downloads, File Shelf"),
                 ("Tools", "Emoji, Color Picker, Converter, Quick Toggles, Sound, Now Playing, Photos, Mail"),
