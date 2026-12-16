@@ -1,8 +1,34 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
+import MyDockKit
 
-/// The Settings window (Command-Comma). One tab per topic, at most about
-/// six. Each tab is a grouped Form that sizes to its content, so the
-/// window grows to fit and shows no scroll bar it does not need.
+/// The Settings window, opened from the menu bar item or the dock's right-click menu.
+/// MyDock has no main window, so it hosts the view itself.
+@MainActor
+final class SettingsWindow {
+    static let shared = SettingsWindow()
+    var model: AppModel?
+    private(set) var window: NSWindow?
+
+    func show() {
+        guard let model else { return }
+        if window == nil {
+            let host = NSHostingController(rootView: SettingsView().environment(model).themed())
+            host.sizingOptions = [.preferredContentSize]
+            let w = NSWindow(contentViewController: host)
+            w.title = "MyDock Settings"
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.setFrameAutosaveName("MyDockSettings")
+            w.isReleasedWhenClosed = false
+            window = w
+        }
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+        if window?.frameAutosaveName.isEmpty == false, window?.frame.origin == .zero { window?.center() }
+    }
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -16,6 +42,7 @@ struct SettingsView: View {
             }
         }
         .noInitialFocus()
+        .frame(minWidth: 520, minHeight: 360)
     }
 
     @ViewBuilder
@@ -23,24 +50,26 @@ struct SettingsView: View {
         Form {
             switch tab {
             case .general: GeneralSettings()
+            case .dock: DockStyleSettings()
+            case .items: ItemsSettings()
             case .appearance: AppearanceSettings()
             }
         }
         .formStyle(.grouped)
-        .fitsContent()
-        .frame(width: 520)
     }
 }
 
-/// The Settings tabs. Snapshot mode walks through every case.
+/// The Settings tabs. General comes first. Snapshot mode walks through every case.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, appearance
+    case general, dock, items, appearance
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: "General"
+        case .dock: "Dock"
+        case .items: "Items"
         case .appearance: "Appearance"
         }
     }
@@ -48,17 +77,173 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .dock: "dock.rectangle"
+        case .items: "square.grid.2x2"
         case .appearance: "paintpalette"
         }
     }
 }
 
 struct GeneralSettings: View {
-    @AppStorage("confirmDelete") private var confirmDelete = true
+    @Environment(AppModel.self) private var model
+    @State private var newName = ""
 
     var body: some View {
-        Section("Items") {
-            Toggle("Ask before deleting items", isOn: $confirmDelete)
+        Section("Show and hide") {
+            LabeledContent("Show or hide the dock", value: "⌃⌥D")
+            Toggle("Hide automatically", isOn: Binding(get: { model.style.autoHide }, set: { model.style.autoHide = $0 }))
+            Text("When hidden automatically, move the pointer to the dock's edge to show it.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        Section("Profiles") {
+            Picker("Active profile", selection: Binding(get: { model.layout.activeProfile }, set: { model.layout.activeProfile = $0 })) {
+                ForEach(model.layout.profiles) { Text($0.name).tag($0.id) }
+            }
+            HStack {
+                TextField("New profile name", text: $newName)
+                Button("Add Profile") {
+                    let name = newName.trimmingCharacters(in: .whitespaces)
+                    var p = DockProfile(name: name.isEmpty ? "Profile \(model.layout.profiles.count + 1)" : name, items: model.profile.items)
+                    p.style = model.style
+                    model.layout.profiles.append(p)
+                    model.layout.activeProfile = p.id
+                    newName = ""
+                }
+            }
+            if model.layout.profiles.count > 1 {
+                Button("Delete “\(model.profile.name)”", role: .destructive) {
+                    let id = model.layout.activeProfile
+                    model.layout.profiles.removeAll { $0.id == id }
+                    model.layout.activeProfile = model.layout.profiles[0].id
+                }
+            }
+        }
+    }
+}
+
+struct DockStyleSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Section("Position") {
+            Picker("Position", selection: $model.style.position) {
+                ForEach(DockPosition.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            if model.style.position == .floating {
+                Text("Drag the dock by its background to move it.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            LabeledContent("Icon size") {
+                Slider(value: $model.style.iconSize, in: 32...96, step: 4)
+                    .frame(width: 220)
+            }
+        }
+        Section("Look") {
+            Picker("Material", selection: $model.style.material) {
+                Text("Glass").tag(DockMaterial.glass)
+                Text("Clear Glass").tag(DockMaterial.clear)
+                Text("Solid").tag(DockMaterial.solid)
+            }
+            LabeledContent("Corner radius") {
+                Slider(value: $model.style.cornerRadius, in: 0...32, step: 2).frame(width: 220)
+            }
+            Toggle("Tint", isOn: Binding(get: { model.style.tint != nil },
+                                         set: { model.style.tint = $0 ? (Palette.accent.hex ?? "#0A84FF") : nil }))
+            if model.style.tint != nil {
+                ColorPicker("Tint color", selection: Binding(
+                    get: { Color(hex: model.style.tint ?? "") ?? .accentColor },
+                    set: { model.style.tint = $0.hex }), supportsOpacity: false)
+            }
+            LabeledContent("Wallpaper") {
+                HStack {
+                    if let path = model.style.wallpaper {
+                        Text(URL(fileURLWithPath: path).lastPathComponent).foregroundStyle(.secondary).lineLimit(1)
+                        Button("Remove") { model.style.wallpaper = nil }
+                    }
+                    Button("Choose…") { chooseWallpaper() }
+                }
+            }
+        }
+    }
+
+    private func chooseWallpaper() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        if panel.runModal() == .OK, let url = panel.url { model.style.wallpaper = url.path }
+    }
+}
+
+struct ItemsSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            List {
+                ForEach(model.profile.items) { item in
+                    HStack(spacing: Space.sm) {
+                        ItemRowIcon(item: item)
+                        Text(item.displayName)
+                        Spacer()
+                        Button { model.profile.remove(item.id) } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                            .help("Remove from Dock")
+                    }
+                }
+                .onMove { from, to in
+                    var p = model.profile
+                    p.items.move(fromOffsets: from, toOffset: to)
+                    model.profile = p
+                }
+            }
+            .frame(minHeight: 200)
+        } header: {
+            Text("Drag to reorder. You can also drag apps and folders onto the dock itself.")
+        }
+        Section {
+            HStack {
+                Button("Add App or Folder…") { addFiles() }
+                Menu("Add Widget") {
+                    ForEach(WidgetKind.allCases, id: \.self) { kind in
+                        Button(kind.title) { model.profile.insert(.widget(kind)) }
+                    }
+                }
+                .fixedSize()
+                Button("Add Space") { model.profile.insert(.spacer(id: UUID())) }
+            }
+        }
+    }
+
+    private func addFiles() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        if panel.runModal() == .OK { model.add(urls: panel.urls) }
+    }
+}
+
+struct ItemRowIcon: View {
+    let item: DockItem
+
+    var body: some View {
+        switch item {
+        case .app(_, _, let path), .folder(_, let path): AppIcon(path: path, size: 20)
+        case .appFolder(_, _, let apps): AppFolderIcon(apps: apps, size: 20)
+        case .widget: Image(systemName: "clock").frame(width: 20)
+        case .spacer: Image(systemName: "space").frame(width: 20)
+        }
+    }
+}
+
+extension DockItem {
+    var displayName: String {
+        switch self {
+        case .app(_, _, let path), .folder(_, let path):
+            FileManager.default.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")
+        case .appFolder(_, let name, let apps): "\(name) (\(apps.count) apps)"
+        case .widget(_, let kind): "\(kind.title) widget"
+        case .spacer: "Space"
         }
     }
 }

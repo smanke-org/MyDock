@@ -4,11 +4,11 @@
 #        APP_SNAPSHOT_PAGES=all,settings tools/snap.sh
 set -u
 app=~/Applications/MyDock.app/Contents/MacOS/MyDock
-store=/tmp/MyDock-test.store
+store=/tmp/MyDock-test.json
 shots=/tmp/MyDock-shots
 # A crashed run leaves saved window state, and the next launch would wait on a "reopen windows?" alert.
 rm -rf ~/Library/Saved\ Application\ State/com.smanke.MyDock.savedState
 # Seed data only fills an empty store, so start from nothing.
 rm -f $store $store-shm $store-wal
 rm -rf $shots
-APP_STORE=$store APP_SEED=1 APP_SNAPSHOT=$shots $app
+APP_STORE=$store APP_SNAPSHOT=$shots $app

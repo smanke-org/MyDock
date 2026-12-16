@@ -1,86 +1,66 @@
 import AppKit
-import SwiftData
 import SwiftUI
 
 // MyDock
-//   MyDock                      the app
-//   APP_STORE=<file> MyDock     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> MyDock   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 MyDock           fill an empty /tmp store with sample items (tools/snap.sh)
-//   MyDock --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
-//   APP_ACCENT=<id> MyDock      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 MyDock           draw the 8 pt grid and the layout probes over the window
+//   MyDock                      the app: a dock bar on the main display, a menu bar item
+//   APP_STORE=<file> MyDock     use another layout file in /tmp (tests, snapshots)
+//   APP_SNAPSHOT=<dir> MyDock   save PNGs of the dock and every Settings tab, light and dark, then quit
+//   MyDock --selftest           run the self-test on a /tmp layout and quit with 0 or 1
+//   APP_ACCENT=<id> MyDock      run with another accent from Theme.all
 
 @main
 struct MyDockApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
 
     var body: some Scene {
-        Window("MyDock", id: "main") {
-            ContentView()
-                .environment(model)
-                .themed()
-                .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
+        MenuBarExtra("MyDock", systemImage: "dock.rectangle") {
+            MenuBarMenu(model: delegate.model)
         }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
-        .windowToolbarStyle(.unified)
-        .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
+    }
+}
+
+struct MenuBarMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        Button(model.isHidden ? "Show Dock" : "Hide Dock") { DockController.shared.toggle() }
+            .keyboardShortcut("d", modifiers: [.control, .option])
+        if model.layout.profiles.count > 1 {
+            Picker("Profile", selection: Binding(get: { model.layout.activeProfile },
+                                                  set: { model.layout.activeProfile = $0 })) {
+                ForEach(model.layout.profiles) { Text($0.name).tag($0.id) }
             }
         }
-
-        Settings {
-            SettingsView()
-                .environment(model)
-                .themed()
-        }
-        .windowResizability(.contentSize)
+        Divider()
+        Button("Settings…") { SettingsWindow.shared.show() }
+            .keyboardShortcut(",")
+        Divider()
+        Button("Quit MyDock") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let model = AppModel()
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Started from a terminal, the process is not a foreground app yet.
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        NSApp.setActivationPolicy(.accessory)
+        SettingsWindow.shared.model = model
+        DockController.shared.start(model: model)
+        Hotkey.shared.register { DockController.shared.toggle() }
+        SelfTest.runIfRequested(model: model)
+        Snapshot.runIfRequested(model: model)
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        SettingsWindow.shared.show()
+        return false
+    }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
         if SelfTest.requested { exit(SelfTest.exitCode) }
-    }
-}
-
-/// Where the data lives: ~/Library/Application Support/MyDock/MyDock.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
-    }
-
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
-        }
-        let dir = URL.applicationSupportDirectory.appending(path: "MyDock", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "MyDock.store")
-    }
-
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
-        }
     }
 }

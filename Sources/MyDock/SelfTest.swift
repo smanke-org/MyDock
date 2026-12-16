@@ -1,22 +1,18 @@
 import AppKit
-import SwiftData
 import MyDockKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
+/// Self-test for agents: runs the app's real functions on a /tmp layout,
 /// prints PASS or FAIL per check, and quits with exit code 0 or 1.
-///   APP_STORE=/tmp/MyDock-self.store ~/Applications/MyDock.app/Contents/MacOS/MyDock --selftest
-/// (tools/selftest.sh does this.) Add a check for every story with logic.
+///   APP_STORE=/tmp/MyDock-self.json ~/Applications/MyDock.app/Contents/MacOS/MyDock --selftest
 @MainActor
 enum SelfTest {
     static var requested: Bool { CommandLine.arguments.contains("--selftest") }
-    /// Read by AppDelegate.applicationWillTerminate.
     static var exitCode: Int32 = 0
     private static var failures = 0
     private static var count = 0
 
     static func runIfRequested(model: AppModel) {
         guard requested else { return }
-        // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
         guard Store.isOverridden else {
             print("SELFTEST refused: set APP_STORE to a file in /tmp")
@@ -24,23 +20,56 @@ enum SelfTest {
             return
         }
         Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
-
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
-
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
+            try? await Task.sleep(for: .seconds(1))
+            let panel = DockController.shared.panel
+            check("S-001 the dock panel is on screen", panel?.isVisible == true)
+            check("S-001 the panel never activates the app", panel?.styleMask.contains(.nonactivatingPanel) == true)
+            if let panel, let screen = NSScreen.main {
+                check("S-001 the bar sits above the macOS Dock", panel.frame.minY >= screen.visibleFrame.minY,
+                      "\(panel.frame) vs \(screen.visibleFrame)")
             }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
+            check("S-001 starter items", model.profile.items.count == 6)
+
+            // S-003 adding an app by URL
+            let before = model.profile.items.count
+            model.add(urls: [URL(fileURLWithPath: "/System/Applications/Calculator.app")])
+            check("S-003 a dropped app is added", model.profile.items.count == before + 1)
+            check("S-003 the layout is saved", (try? DockLayout.decode(Data(contentsOf: Store.url)))?.active.items.count == before + 1)
+
+            // S-005 app folder
+            let calc = model.profile.items.last!.id
+            model.profile.group(AppRef(bundleID: "com.apple.TextEdit", path: "/System/Applications/TextEdit.app"), onto: calc)
+            if case .appFolder = model.profile.items.last! { check("S-005 dropping an app on an app makes a folder", true) }
+            else { check("S-005 dropping an app on an app makes a folder", false) }
+
+            // S-004 folder drop moves files in
+            let dir = FileManager.default.temporaryDirectory.appending(path: "MyDock-selftest-\(UUID().uuidString)")
+            try? FileManager.default.createDirectory(at: dir.appending(path: "in"), withIntermediateDirectories: true)
+            let file = dir.appending(path: "a.txt")
+            try? "x".write(to: file, atomically: true, encoding: .utf8)
+            FolderMove.move([file], into: dir.appending(path: "in").path, copy: true)
+            check("S-004 Option-drop copies into a folder",
+                  FileManager.default.fileExists(atPath: dir.appending(path: "in/a.txt").path) && FileManager.default.fileExists(atPath: file.path))
+            FolderMove.move([file], into: dir.appending(path: "in").path, copy: false)
+            check("S-004 a clash gets a new name, never overwrites",
+                  FileManager.default.fileExists(atPath: dir.appending(path: "in/a 2.txt").path))
+            try? FileManager.default.removeItem(at: dir)
+
+            // S-006 style moves the bar
+            model.style.position = .left
+            try? await Task.sleep(for: .seconds(0.5))
+            if let panel, let screen = NSScreen.main {
+                check("S-006 left position puts the bar on the left", panel.frame.minX < screen.visibleFrame.midX - 100, "\(panel.frame)")
+            }
+            model.style.position = .bottom
+
+            // S-007 hide and show
+            DockController.shared.setHidden(true)
+            try? await Task.sleep(for: .seconds(0.5))
+            check("S-007 hiding removes the bar", panel?.isVisible == false)
+            DockController.shared.setHidden(false)
+            try? await Task.sleep(for: .seconds(0.5))
+            check("S-007 showing brings it back", panel?.isVisible == true)
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
@@ -53,8 +82,6 @@ enum SelfTest {
         print(ok ? "PASS \(name)" : "FAIL \(name)\(detail.isEmpty ? "" : ": \(detail)")")
     }
 
-    /// Quits through NSApp.terminate, never exit(), and closes sheets first:
-    /// an open sheet refuses terminate, and the run would wait forever.
     static func finish(code: Int32) {
         exitCode = code
         for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
