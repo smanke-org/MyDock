@@ -40,6 +40,24 @@ enum Snapshot {
                     model.style.position = .bottom
                 }
             }
+            if only == nil || only?.contains("widgets") == true {
+                model.layout.bookmarks = [Bookmark(title: "apple.com", url: "https://www.apple.com"),
+                                          Bookmark(title: "github.com", url: "https://github.com")]
+                model.layout.shelf = ["/System/Applications/Calculator.app", "/System/Applications/TextEdit.app"]
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    for kind in [WidgetKind.bookmarks, .shelf, .downloads, .switcher, .search] {
+                        let host = NSHostingController(rootView: WidgetTile.panel(kind, model: model).themed())
+                        let w = NSPanel(contentViewController: host)
+                        w.styleMask = [.titled]
+                        w.title = kind.title
+                        w.orderFrontRegardless()
+                        try? await Task.sleep(for: .seconds(0.8))
+                        capture(to: "\(dir)/widget-\(kind.rawValue)-\(mode).png", window: w)
+                        w.close()
+                    }
+                }
+            }
             if only == nil || only?.contains("settings") == true {
                 SettingsWindow.shared.show()
                 try? await Task.sleep(for: .seconds(1))

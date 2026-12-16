@@ -35,6 +35,20 @@ final class AppModel {
         set { profile.style = newValue }
     }
 
+    /// A profile by id; bars on other displays edit their own profile through this.
+    subscript(profile id: UUID) -> DockProfile {
+        get { layout.profiles.first { $0.id == id } ?? layout.active }
+        set {
+            if let i = layout.profiles.firstIndex(where: { $0.id == id }) { layout.profiles[i] = newValue }
+        }
+    }
+
+    /// Makes a profile the active one, and shows it on the main display.
+    func switchTo(_ id: UUID) {
+        layout.activeProfile = id
+        if let main = NSScreen.screens.first?.displayID { layout.displays[main] = nil; layout.hiddenDisplays.remove(main) }
+    }
+
     func refreshRunning() {
         running = Set(NSWorkspace.shared.runningApplications
             .filter { $0.activationPolicy == .regular }
@@ -46,11 +60,12 @@ final class AppModel {
     // MARK: Actions
 
     /// Adds files dropped on the dock: apps become app items, folders become folder stacks.
-    func add(urls: [URL], at index: Int? = nil) {
+    func add(urls: [URL], at index: Int? = nil, to pid: UUID? = nil) {
         var i = index
+        let pid = pid ?? layout.activeProfile
         for url in urls {
             guard let item = Self.item(for: url) else { continue }
-            profile.insert(item, at: i)
+            self[profile: pid].insert(item, at: i)
             i = i.map { $0 + 1 }
         }
     }
@@ -102,5 +117,15 @@ enum Store {
     static func save(_ layout: DockLayout) {
         guard let data = try? layout.encoded() else { return }
         try? data.write(to: url, options: .atomic)
+    }
+}
+
+extension NSScreen {
+    /// A stable id for the display, the same after a restart or replugging.
+    var displayID: String {
+        guard let n = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(n)?.takeRetainedValue(),
+              let s = CFUUIDCreateString(nil, uuid) as String? else { return localizedName }
+        return s
     }
 }

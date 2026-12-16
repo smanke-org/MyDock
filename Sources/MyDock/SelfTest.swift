@@ -28,7 +28,7 @@ enum SelfTest {
                 check("S-001 the bar sits above the macOS Dock", panel.frame.minY >= screen.visibleFrame.minY,
                       "\(panel.frame) vs \(screen.visibleFrame)")
             }
-            check("S-001 starter items", model.profile.items.count == 6)
+            check("S-001 starter items", model.profile.items.count == 8)
 
             // S-003 adding an app by URL
             let before = model.profile.items.count
@@ -70,6 +70,33 @@ enum SelfTest {
             DockController.shared.setHidden(false)
             try? await Task.sleep(for: .seconds(0.5))
             check("S-007 showing brings it back", panel?.isVisible == true)
+
+            // M2
+            check("S-011 one bar on the main display by default", DockController.shared.bars.count == 1)
+            if let main = NSScreen.screens.first {
+                model.layout.setProfile(nil, forDisplay: main.displayID)
+                try? await Task.sleep(for: .seconds(0.3))
+                check("S-011 No dock removes the display's bar", DockController.shared.bars.isEmpty)
+                var second = DockProfile(name: "Second", items: [.widget(.clock)])
+                second.style.position = .right
+                model.layout.profiles.append(second)
+                model.layout.setProfile(second.id, forDisplay: main.displayID)
+                try? await Task.sleep(for: .seconds(0.5))
+                check("S-011 a display shows the profile it is given",
+                      DockController.shared.bars.first?.pid == second.id && (DockController.shared.panel?.frame.midX ?? 0) > main.frame.midX)
+                model.switchTo(model.layout.profiles[0].id)
+                model.layout.deleteProfile(second.id)
+                try? await Task.sleep(for: .seconds(0.3))
+                check("S-010 switching profiles shows it on the main display", DockController.shared.bars.first?.pid == model.layout.profiles[0].id)
+            }
+            model.layout.addToShelf(["/System/Applications/Calculator.app", "/System/Applications/Calculator.app"])
+            check("S-013 a file dropped on the shelf is held once", model.layout.shelf == ["/System/Applications/Calculator.app"])
+            check("S-012 bookmark address check", Bookmark.normalized("apple.com") == "https://apple.com")
+            let search = SpotlightSearch()
+            var found: [URL] = []
+            search.run("Calculator") { found = $0 }
+            for _ in 0..<40 where found.isEmpty { try? await Task.sleep(for: .seconds(0.25)) }
+            check("S-015 search finds an app", found.contains { $0.lastPathComponent == "Calculator.app" }, "\(found.prefix(3))")
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

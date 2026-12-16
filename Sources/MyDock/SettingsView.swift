@@ -15,8 +15,11 @@ final class SettingsWindow {
         guard let model else { return }
         if window == nil {
             let host = NSHostingController(rootView: SettingsView().environment(model).themed())
-            host.sizingOptions = [.preferredContentSize]
+            // No preferredContentSize: it fights a resizable window into a layout loop.
+            host.sizingOptions = []
             let w = NSWindow(contentViewController: host)
+            w.setContentSize(NSSize(width: 560, height: 560))
+            w.contentMinSize = NSSize(width: 520, height: 360)
             w.title = "MyDock Settings"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.setFrameAutosaveName("MyDockSettings")
@@ -89,6 +92,17 @@ struct GeneralSettings: View {
     @State private var newName = ""
 
     var body: some View {
+        Section("Displays") {
+            ForEach(NSScreen.screens, id: \.displayID) { screen in
+                let isMain = screen == NSScreen.screens.first
+                Picker(screen.localizedName + (isMain ? " (main)" : ""), selection: Binding<UUID?>(
+                    get: { model.layout.profile(forDisplay: screen.displayID, isMain: isMain) },
+                    set: { model.layout.setProfile($0, forDisplay: screen.displayID) })) {
+                    Text("No dock").tag(UUID?.none)
+                    ForEach(model.layout.profiles) { Text($0.name).tag(UUID?.some($0.id)) }
+                }
+            }
+        }
         Section("Show and hide") {
             LabeledContent("Show or hide the dock", value: "⌃⌥D")
             Toggle("Hide automatically", isOn: Binding(get: { model.style.autoHide }, set: { model.style.autoHide = $0 }))
@@ -96,7 +110,7 @@ struct GeneralSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         Section("Profiles") {
-            Picker("Active profile", selection: Binding(get: { model.layout.activeProfile }, set: { model.layout.activeProfile = $0 })) {
+            Picker("Edit profile", selection: Binding(get: { model.layout.activeProfile }, set: { model.layout.activeProfile = $0 })) {
                 ForEach(model.layout.profiles) { Text($0.name).tag($0.id) }
             }
             HStack {
@@ -112,9 +126,7 @@ struct GeneralSettings: View {
             }
             if model.layout.profiles.count > 1 {
                 Button("Delete “\(model.profile.name)”", role: .destructive) {
-                    let id = model.layout.activeProfile
-                    model.layout.profiles.removeAll { $0.id == id }
-                    model.layout.activeProfile = model.layout.profiles[0].id
+                    model.layout.deleteProfile(model.layout.activeProfile)
                 }
             }
         }
@@ -230,7 +242,7 @@ struct ItemRowIcon: View {
         switch item {
         case .app(_, _, let path), .folder(_, let path): AppIcon(path: path, size: 20)
         case .appFolder(_, _, let apps): AppFolderIcon(apps: apps, size: 20)
-        case .widget: Image(systemName: "clock").frame(width: 20)
+        case .widget(_, let kind): Image(systemName: kind.symbol).frame(width: 20)
         case .spacer: Image(systemName: "space").frame(width: 20)
         }
     }

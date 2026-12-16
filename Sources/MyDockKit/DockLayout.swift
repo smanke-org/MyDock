@@ -34,7 +34,34 @@ public struct DockStyle: Codable, Equatable, Sendable {
 }
 
 public enum WidgetKind: String, Codable, CaseIterable, Sendable {
-    case clock, date
+    case clock, date, bookmarks, shelf, downloads, search, switcher
+
+    /// Widgets that open a panel when clicked.
+    public var opensPanel: Bool { ![.clock, .date].contains(self) }
+}
+
+public struct Bookmark: Codable, Equatable, Identifiable, Sendable {
+    public var id = UUID()
+    public var title: String
+    public var url: String
+
+    public init(title: String, url: String) { self.title = title; self.url = url }
+
+    /// Accepts "example.com" and fills in https://. Returns nil for text that is not a web address.
+    public static func normalized(_ text: String) -> String? {
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !t.contains(" ") else { return nil }
+        if !t.contains("://") { t = "https://" + t }
+        guard let u = URL(string: t), let host = u.host, host.contains(".") || host == "localhost",
+              ["http", "https"].contains(u.scheme?.lowercased() ?? "") else { return nil }
+        return t
+    }
+
+    /// A title for a URL with none: its host without "www.".
+    public static func defaultTitle(for url: String) -> String {
+        let host = URL(string: url)?.host ?? url
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
 }
 
 /// One thing on the dock.
@@ -129,12 +156,65 @@ extension DockItem {
 /// Everything MyDock saves: the profiles and which one each display uses.
 public struct DockLayout: Codable, Equatable, Sendable {
     public var profiles: [DockProfile]
+    /// The profile Settings edits, and the one the main display shows by default.
     public var activeProfile: UUID
     public var version = 1
+    /// Display UUID -> profile shown on it. A display with no entry shows nothing,
+    /// except the main display, which falls back to the active profile.
+    public var displays: [String: UUID] = [:]
+    /// Displays the person turned off on purpose (so the main-display fallback does not apply).
+    public var hiddenDisplays: Set<String> = []
+    public var bookmarks: [Bookmark] = []
+    /// Files held on the File Shelf, by path.
+    public var shelf: [String] = []
 
     public init(profiles: [DockProfile]) {
         self.profiles = profiles
         activeProfile = profiles[0].id
+    }
+
+    private enum CodingKeys: String, CodingKey { case profiles, activeProfile, version, displays, hiddenDisplays, bookmarks, shelf }
+
+    // Older files lack the newer keys.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        profiles = try c.decode([DockProfile].self, forKey: .profiles)
+        activeProfile = try c.decode(UUID.self, forKey: .activeProfile)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        displays = try c.decodeIfPresent([String: UUID].self, forKey: .displays) ?? [:]
+        hiddenDisplays = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenDisplays) ?? []
+        bookmarks = try c.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
+        shelf = try c.decodeIfPresent([String].self, forKey: .shelf) ?? []
+    }
+
+    /// Which profile a display shows, or nil for no bar.
+    public func profile(forDisplay id: String, isMain: Bool) -> UUID? {
+        if hiddenDisplays.contains(id) { return nil }
+        if let p = displays[id], profiles.contains(where: { $0.id == p }) { return p }
+        return isMain ? activeProfile : nil
+    }
+
+    public mutating func setProfile(_ profile: UUID?, forDisplay id: String) {
+        if let profile {
+            displays[id] = profile
+            hiddenDisplays.remove(id)
+        } else {
+            displays[id] = nil
+            hiddenDisplays.insert(id)
+        }
+    }
+
+    /// Adds files to the shelf once each, newest last.
+    public mutating func addToShelf(_ paths: [String]) {
+        for p in paths where !shelf.contains(p) { shelf.append(p) }
+    }
+
+    /// Removes a profile and every display assignment to it. The last profile stays.
+    public mutating func deleteProfile(_ id: UUID) {
+        guard profiles.count > 1 else { return }
+        profiles.removeAll { $0.id == id }
+        displays = displays.filter { $0.value != id }
+        if activeProfile == id { activeProfile = profiles[0].id }
     }
 
     public var active: DockProfile {
@@ -150,6 +230,8 @@ public struct DockLayout: Codable, Equatable, Sendable {
             .app(bundleID: "com.apple.Safari", path: "/Applications/Safari.app"),
             .folder(path: home + "/Documents"),
             .folder(path: home + "/Downloads"),
+            .widget(.search),
+            .widget(.shelf),
             .widget(.clock),
             .widget(.date),
         ])])

@@ -69,3 +69,47 @@ private func app(_ r: AppRef) -> DockItem { .app(bundleID: r.bundleID, path: r.p
     #expect(DockStyle.clampedIconSize(10) == 32)
     #expect(DockStyle.clampedIconSize(200) == 96)
 }
+
+@Test func displaysFallBackToTheActiveProfileOnlyOnMain() {
+    var l = DockLayout.starter(home: "/h")
+    let main = l.activeProfile
+    #expect(l.profile(forDisplay: "A", isMain: true) == main)
+    #expect(l.profile(forDisplay: "B", isMain: false) == nil)
+    let second = DockProfile(name: "Second")
+    l.profiles.append(second)
+    l.setProfile(second.id, forDisplay: "B")
+    #expect(l.profile(forDisplay: "B", isMain: false) == second.id)
+    l.setProfile(nil, forDisplay: "A")
+    #expect(l.profile(forDisplay: "A", isMain: true) == nil)
+    l.deleteProfile(second.id)
+    #expect(l.profile(forDisplay: "B", isMain: false) == nil)
+}
+
+@Test func oldFilesWithoutNewKeysStillLoad() throws {
+    let l = DockLayout.starter(home: "/h")
+    var json = try JSONSerialization.jsonObject(with: l.encoded()) as! [String: Any]
+    for k in ["displays", "hiddenDisplays", "bookmarks", "shelf"] { json[k] = nil }
+    let back = try DockLayout.decode(JSONSerialization.data(withJSONObject: json))
+    #expect(back.profiles == l.profiles && back.bookmarks.isEmpty)
+}
+
+@Test("Bookmark addresses", arguments: [
+    ("example.com", "https://example.com"),
+    ("http://a.b/c", "http://a.b/c"),
+    ("not a url", nil),
+    ("", nil),
+    ("ftp://x.y", nil),
+] as [(String, String?)])
+func bookmarkAddresses(_ input: String, expected: String?) {
+    #expect(Bookmark.normalized(input) == expected)
+}
+
+@Test func bookmarkTitles() {
+    #expect(Bookmark.defaultTitle(for: "https://www.apple.com/mac") == "apple.com")
+}
+
+@Test func shelfKeepsEachFileOnce() {
+    var l = DockLayout.starter(home: "/h")
+    l.addToShelf(["/a", "/b"]); l.addToShelf(["/a", "/c"])
+    #expect(l.shelf == ["/a", "/b", "/c"])
+}

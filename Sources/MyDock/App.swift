@@ -27,7 +27,7 @@ struct MenuBarMenu: View {
             .keyboardShortcut("d", modifiers: [.control, .option])
         if model.layout.profiles.count > 1 {
             Picker("Profile", selection: Binding(get: { model.layout.activeProfile },
-                                                  set: { model.layout.activeProfile = $0 })) {
+                                                  set: { model.switchTo($0) })) {
                 ForEach(model.layout.profiles) { Text($0.name).tag($0.id) }
             }
         }

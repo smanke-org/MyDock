@@ -5,6 +5,7 @@ import MyDockKit
 /// One item on the bar.
 struct DockTile: View {
     let model: AppModel
+    let pid: UUID
     let item: DockItem
     let size: CGFloat
     @State private var showPopover = false
@@ -17,7 +18,7 @@ struct DockTile: View {
             .onHover { hovering = $0 }
             .help(title)
             .contextMenu { menu }
-            .popover(isPresented: $showPopover, arrowEdge: model.style.position.popoverEdge) { popover }
+            .popover(isPresented: $showPopover, arrowEdge: model[profile: pid].style.position.popoverEdge) { popover }
     }
 
     @ViewBuilder
@@ -40,7 +41,12 @@ struct DockTile: View {
             Button { showPopover.toggle() } label: { AppFolderIcon(apps: apps, size: size) }
                 .buttonStyle(.plain)
         case .widget(_, let kind):
-            WidgetTile(kind: kind, size: size)
+            if kind.opensPanel {
+                Button { showPopover.toggle() } label: { WidgetTile(model: model, kind: kind, size: size) }
+                    .buttonStyle(.plain)
+            } else {
+                WidgetTile(model: model, kind: kind, size: size)
+            }
         case .spacer:
             Color.clear.frame(width: size / 2, height: size)
         }
@@ -70,16 +76,17 @@ struct DockTile: View {
             EmptyView()
         }
         Divider()
-        Button("Remove from Dock") { model.profile.remove(item.id) }
+        Button("Remove from Dock") { model[profile: pid].remove(item.id) }
         Divider()
-        BarMenu(model: model)
+        BarMenu(model: model, pid: pid)
     }
 
     @ViewBuilder
     private var popover: some View {
         switch item {
         case .folder(_, let path): FolderStack(path: path)
-        case .appFolder(let id, let name, let apps): AppFolderStack(model: model, id: id, name: name, apps: apps)
+        case .appFolder(let id, let name, let apps): AppFolderStack(model: model, pid: pid, id: id, name: name, apps: apps)
+        case .widget(_, let kind): WidgetTile.panel(kind, model: model)
         default: EmptyView()
         }
     }
@@ -91,15 +98,6 @@ extension DockPosition {
         case .bottom, .floating: .top
         case .left: .trailing
         case .right: .leading
-        }
-    }
-}
-
-extension WidgetKind {
-    var title: String {
-        switch self {
-        case .clock: "Clock"
-        case .date: "Date"
         }
     }
 }
@@ -138,7 +136,12 @@ struct AppFolderIcon: View {
 /// The contents of a folder as a grid; click to open, drag out to move.
 struct FolderStack: View {
     let path: String
-    @State private var sortByDate = false
+    @State private var sortByDate: Bool
+
+    init(path: String, byDate: Bool = false) {
+        self.path = path
+        _sortByDate = State(initialValue: byDate)
+    }
 
     private var files: [URL] {
         let keys: [URLResourceKey] = [.addedToDirectoryDateKey]
@@ -207,12 +210,14 @@ struct FileCell: View {
 /// An app folder's apps, with its name editable.
 struct AppFolderStack: View {
     let model: AppModel
+    let pid: UUID
     let id: UUID
     @State var name: String
     let apps: [AppRef]
 
-    init(model: AppModel, id: UUID, name: String, apps: [AppRef]) {
+    init(model: AppModel, pid: UUID, id: UUID, name: String, apps: [AppRef]) {
         self.model = model
+        self.pid = pid
         self.id = id
         _name = State(initialValue: name)
         self.apps = apps
@@ -224,7 +229,7 @@ struct AppFolderStack: View {
                 .textFieldStyle(.plain)
                 .font(.headline)
                 .multilineTextAlignment(.center)
-                .onSubmit { model.profile.rename(id, to: name) }
+                .onSubmit { model[profile: pid].rename(id, to: name) }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(80), spacing: Space.sm), count: min(4, max(1, apps.count))), spacing: Space.md) {
                 ForEach(apps, id: \.bundleID) { app in
                     Button { model.open(app: app.bundleID, path: app.path) } label: {
@@ -242,15 +247,15 @@ struct AppFolderStack: View {
             }
         }
         .padding(Space.lg)
-        .onDisappear { model.profile.rename(id, to: name) }
+        .onDisappear { model[profile: pid].rename(id, to: name) }
     }
 
     /// Takes an app out of the folder and back onto the dock next to it.
     private func removeFromFolder(_ app: AppRef) {
-        guard let at = model.profile.items.firstIndex(where: { $0.id == id }),
-              case .appFolder(_, let n, var list) = model.profile.items[at] else { return }
+        guard let at = model[profile: pid].items.firstIndex(where: { $0.id == id }),
+              case .appFolder(_, let n, var list) = model[profile: pid].items[at] else { return }
         list.removeAll { $0.bundleID == app.bundleID }
-        var profile = model.profile
+        var profile = model[profile: pid]
         if list.count <= 1 {
             profile.items[at] = list.first.map { .app(id: id, bundleID: $0.bundleID, path: $0.path) } ?? .spacer(id: id)
             if list.isEmpty { profile.remove(id) }
@@ -258,37 +263,7 @@ struct AppFolderStack: View {
             profile.items[at] = .appFolder(id: id, name: n, apps: list)
         }
         profile.insert(.app(bundleID: app.bundleID, path: app.path), at: at + 1)
-        model.profile = profile
+        model[profile: pid] = profile
     }
 }
 
-/// Built-in widgets. More kinds arrive in later milestones.
-struct WidgetTile: View {
-    let kind: WidgetKind
-    let size: CGFloat
-
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            VStack(spacing: 0) {
-                switch kind {
-                case .clock:
-                    Text(context.date, format: .dateTime.hour().minute())
-                        .font(.system(size: size * 0.32, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    Text(context.date, format: .dateTime.weekday(.wide))
-                        .font(.system(size: size * 0.18))
-                        .foregroundStyle(.secondary)
-                case .date:
-                    Text(context.date, format: .dateTime.month(.abbreviated))
-                        .font(.system(size: size * 0.2, weight: .semibold))
-                        .foregroundStyle(.red)
-                        .textCase(.uppercase)
-                    Text(context.date, format: .dateTime.day())
-                        .font(.system(size: size * 0.46, weight: .medium, design: .rounded))
-                }
-            }
-            .frame(minWidth: size, minHeight: size)
-            .padding(.horizontal, kind == .clock ? Space.xs : 0)
-        }
-    }
-}

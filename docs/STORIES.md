@@ -12,7 +12,7 @@ Acceptance:
 - [manual] It floats above normal windows, never takes focus from the front app, and follows Spaces and full-screen apps.
 - [unit] Profile and items survive a restart.
 UX: The panel never steals focus; clicking an item acts on it without activating MyDock.
-Status: todo
+Status: done
 
 ### S-002 Launch a favorite app
 As the user, I click an app icon in the dock to open or bring it forward. A dot shows under running apps.
@@ -21,7 +21,7 @@ Depends: S-001
 Acceptance:
 - [self] Clicking a stored bundle id opens that app.
 - [snap] Running apps show a dot.
-Status: todo
+Status: done
 
 ### S-003 Add an app by dragging it in
 As the user, I drag an app from Finder onto the dock to add it; I drag an item out (or right-click › Remove) to remove it.
@@ -31,7 +31,7 @@ Acceptance:
 - [self] A dropped .app adds an item at the drop position.
 - [unit] Reordering by drag persists.
 UX: Right-click menu: Open, Show in Finder, Remove from Dock, Settings….
-Status: todo
+Status: done
 
 ### S-004 Open a folder stack
 As the user, I click a folder item and a popover lists its contents as a grid; clicking one opens it.
@@ -40,7 +40,7 @@ Depends: S-001
 Acceptance:
 - [snap] The popover shows icons and names, sorted by name or date added.
 - [self] Dropping files on the folder item moves them in (Option copies).
-Status: todo
+Status: done
 
 ### S-005 Group apps into an app folder
 As the user, I drop an app onto another app to make a named app folder; clicking it shows the apps inside.
@@ -48,7 +48,7 @@ Screens: dock, widget-folder
 Depends: S-003
 Acceptance:
 - [unit] An app folder holds an ordered list of bundle ids and a name I can rename.
-Status: todo
+Status: done
 
 ### S-006 Change where the dock sits and how it looks
 As the user, in Settings › Profiles I choose position (bottom, left, right, floating), size, material, tint, corner radius and a wallpaper image.
@@ -57,7 +57,7 @@ Depends: S-001
 Acceptance:
 - [snap] Each position and style draws as chosen.
 - [manual] Floating mode lets me drag the bar anywhere; the spot is remembered per display.
-Status: todo
+Status: done
 
 ### S-007 Show and hide with a shortcut
 As the user, I press a global shortcut (default ⌃⌥D) to show or hide the dock; auto-hide shows it when the pointer reaches its edge.
@@ -65,7 +65,7 @@ Screens: dock
 Acceptance:
 - [self] The shortcut toggles visibility.
 - [manual] Auto-hide reveals the bar at the edge and hides it after leaving.
-Status: todo
+Status: done
 
 ## M2 Organize
 
@@ -74,41 +74,41 @@ As the user, I keep several profiles (Work, Home) and switch from the dock's rig
 Screens: settings-profiles
 Acceptance:
 - [unit] Each profile has its own items and style.
-Status: todo
+Status: done
 
 ### S-011 A dock on each display
 As the user, I assign a profile to each display; every display gets its own bar.
 Screens: settings-profiles
 Acceptance:
 - [manual] Plugging in an external display shows its bar; unplugging removes it.
-Status: todo
+Status: done
 
 ### S-012 Bookmarks
 As the user, I add web bookmarks (URL + title, favicon fetched) and open them from the dock.
 Screens: widget-bookmarks
-Status: todo
+Status: done
 
 ### S-013 File Shelf
 As the user, I drop files on the shelf to hold them, then drag them out somewhere else.
 Screens: widget-shelf
 Acceptance:
 - [self] Dropped files are kept by reference and can be dragged out to Finder.
-Status: todo
+Status: done
 
 ### S-014 Recent downloads and files
 As the user, a widget lists the newest items in Downloads (and recent files) to open or drag.
 Screens: widget-downloads
-Status: todo
+Status: done
 
 ### S-015 Search
 As the user, I click the search widget and type to find apps and files (Spotlight query) and open the result with Return.
 Screens: widget-search
-Status: todo
+Status: done
 
 ### S-016 App switcher
 As the user, a widget shows running apps; click to switch, ⌥-click to hide, right-click to quit.
 Screens: widget-switcher
-Status: todo
+Status: done
 
 ## M3 Local widgets
 

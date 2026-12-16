@@ -6,17 +6,18 @@ import MyDockKit
 /// The bar: one tile per item on a glass background.
 struct DockView: View {
     let model: AppModel
+    let pid: UUID
     @State private var dropTarget: UUID?
 
-    private var style: DockStyle { model.style }
+    private var style: DockStyle { model[profile: pid].style }
     private var size: CGFloat { CGFloat(DockStyle.clampedIconSize(style.iconSize)) }
 
     var body: some View {
         let layout = style.position.isVertical
             ? AnyLayout(VStackLayout(spacing: Space.sm)) : AnyLayout(HStackLayout(spacing: Space.sm))
         layout {
-            ForEach(Array(model.profile.items.enumerated()), id: \.element.id) { index, item in
-                DockTile(model: model, item: item, size: size)
+            ForEach(Array(model[profile: pid].items.enumerated()), id: \.element.id) { index, item in
+                DockTile(model: model, pid: pid, item: item, size: size)
                     .padding(Space.xs)
                     .background {
                         if dropTarget == item.id {
@@ -24,9 +25,9 @@ struct DockView: View {
                         }
                     }
                     .onDrag { NSItemProvider(object: "mydock:\(item.id.uuidString)" as NSString) }
-                    .onDrop(of: [.fileURL, .plainText], delegate: TileDrop(model: model, item: item, index: index, target: $dropTarget))
+                    .onDrop(of: [.fileURL, .plainText], delegate: TileDrop(model: model, pid: pid, item: item, index: index, target: $dropTarget))
             }
-            if model.profile.items.isEmpty {
+            if model[profile: pid].items.isEmpty {
                 Text("Drag apps and folders here")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -36,8 +37,8 @@ struct DockView: View {
         }
         .padding(Space.sm)
         .background { DockBackground(style: style) }
-        .onDrop(of: [.fileURL, .plainText], delegate: TileDrop(model: model, item: nil, index: model.profile.items.count, target: $dropTarget))
-        .contextMenu { BarMenu(model: model) }
+        .onDrop(of: [.fileURL, .plainText], delegate: TileDrop(model: model, pid: pid, item: nil, index: model[profile: pid].items.count, target: $dropTarget))
+        .contextMenu { BarMenu(model: model, pid: pid) }
         .padding(Space.sm) // room for the shadow
         .fixedSize()
     }
@@ -74,21 +75,22 @@ struct DockBackground: View {
 /// Right-click on empty space.
 struct BarMenu: View {
     let model: AppModel
+    let pid: UUID
 
     var body: some View {
         if model.layout.profiles.count > 1 {
             Menu("Profile") {
                 ForEach(model.layout.profiles) { p in
-                    Button(p.name) { model.layout.activeProfile = p.id }
+                    Button(p.name) { model.switchTo(p.id) }
                 }
             }
         }
         Menu("Position") {
             ForEach(DockPosition.allCases, id: \.self) { pos in
-                Button(pos.title) { model.style.position = pos }
+                Button(pos.title) { model[profile: pid].style.position = pos }
             }
         }
-        Toggle("Hide Automatically", isOn: Binding(get: { model.style.autoHide }, set: { model.style.autoHide = $0 }))
+        Toggle("Hide Automatically", isOn: Binding(get: { model[profile: pid].style.autoHide }, set: { model[profile: pid].style.autoHide = $0 }))
         Divider()
         Button("Settings…") { SettingsWindow.shared.show() }
     }
@@ -110,6 +112,7 @@ extension DockPosition {
 /// Files dropped on a tile or the bar, and tiles dragged to a new place.
 struct TileDrop: DropDelegate {
     let model: AppModel
+    let pid: UUID
     let item: DockItem?
     let index: Int
     @Binding var target: UUID?
@@ -126,7 +129,7 @@ struct TileDrop: DropDelegate {
         for provider in info.itemProviders(for: [.plainText]) {
             _ = provider.loadObject(ofClass: NSString.self) { obj, _ in
                 guard let s = obj as? String, s.hasPrefix("mydock:"), let id = UUID(uuidString: String(s.dropFirst(7))) else { return }
-                Task { @MainActor in model.profile.move(id, to: index) }
+                Task { @MainActor in model[profile: pid].move(id, to: index) }
             }
         }
         let files = info.itemProviders(for: [.fileURL])
@@ -144,6 +147,8 @@ struct TileDrop: DropDelegate {
     @MainActor
     private func handle(_ urls: [URL], copy: Bool) {
         switch item {
+        case .widget(_, .shelf)?:
+            model.layout.addToShelf(urls.map(\.path))
         case .folder(_, let path):
             FolderMove.move(urls, into: path, copy: copy)
         case .app(let id, _, _), .appFolder(let id, _, _):
@@ -151,7 +156,7 @@ struct TileDrop: DropDelegate {
             let apps = urls.filter { $0.pathExtension == "app" }
             for url in apps {
                 if let bundle = Bundle(url: url)?.bundleIdentifier {
-                    model.profile.group(AppRef(bundleID: bundle, path: url.path), onto: id)
+                    model[profile: pid].group(AppRef(bundleID: bundle, path: url.path), onto: id)
                 }
             }
             let docs = urls.filter { $0.pathExtension != "app" }
@@ -160,7 +165,7 @@ struct TileDrop: DropDelegate {
                 NSWorkspace.shared.open(docs, withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration())
             }
         default:
-            model.add(urls: urls, at: index)
+            model.add(urls: urls, at: index, to: pid)
         }
     }
 }
