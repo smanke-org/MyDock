@@ -183,12 +183,7 @@ struct GPUPanel: View {
             Text("GPU").font(.headline)
             if let g = s.gpu {
                 LabeledContent("In use") { Text(g, format: .percent.precision(.fractionLength(0))).monospacedDigit() }
-                HStack(alignment: .bottom, spacing: 2) {
-                    ForEach(Array(s.gpuHistory.enumerated()), id: \.offset) { _, v in
-                        RoundedRectangle(cornerRadius: 2).fill(.purple).frame(width: 8, height: max(2, 40 * v))
-                    }
-                }
-                .frame(height: 40, alignment: .bottom)
+                HistoryChart(values: s.gpuHistory, color: .purple)
                 Text("The last 10 seconds").font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("This Mac's graphics driver doesn't report how busy the GPU is.").foregroundStyle(.secondary)
@@ -210,12 +205,7 @@ struct SystemStatsPanel: View {
         VStack(alignment: .leading, spacing: Space.md) {
             Text("System").font(.headline)
             row("CPU", s.cpu.formatted(.percent.precision(.fractionLength(0))), s.cpu)
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(Array(s.cpuHistory.enumerated()), id: \.offset) { _, v in
-                    RoundedRectangle(cornerRadius: 2).fill(.tint).frame(width: 8, height: max(2, 40 * v))
-                }
-            }
-            .frame(height: 40, alignment: .bottom)
+            HistoryChart(values: s.cpuHistory, color: .tint)
             if let g = s.gpu { row("GPU", g.formatted(.percent.precision(.fractionLength(0))), g) }
             row("Memory", "\(SystemStats.bytes(s.memoryUsed)) of \(SystemStats.bytes(s.memoryTotal))", s.memoryUsed / max(1, s.memoryTotal))
             row("Disk", "\(SystemStats.bytes(s.diskFree)) free", 1 - s.diskFree / max(1, s.diskTotal))
@@ -239,6 +229,37 @@ struct SystemStatsPanel: View {
             HStack { Text(title); Spacer(); Text(value).foregroundStyle(.secondary).monospacedDigit() }
             ProgressView(value: min(1, max(0, f)))
         }
+    }
+}
+
+/// A small bar chart of recent values (0…peak) that always fits the width it is given:
+/// the bars share the width instead of each taking a fixed size.
+struct HistoryChart<S: ShapeStyle>: View {
+    let values: [Double]
+    var peak: Double = 1
+    let color: S
+    var slots = 30
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 2) {
+            // Older slots stay empty until there is that much history, so bars don't jump in width.
+            ForEach(0..<slots, id: \.self) { i in
+                let index = i - (slots - values.count)
+                let v = index >= 0 && index < values.count ? values[index] / peak : 0
+                // A faint full-height track, so a quiet stretch still reads as a chart.
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(.quaternary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(color)
+                            .frame(height: max(2, 32 * min(1, v)))
+                            .opacity(index >= 0 ? 1 : 0)
+                    }
+            }
+        }
+        .frame(height: 32, alignment: .bottom)
+        .frame(maxWidth: .infinity)
     }
 }
 

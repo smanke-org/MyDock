@@ -446,13 +446,7 @@ struct MileagePanel: View {
                 OwnAppProblem(app: .m3, failure: f) { Task { await m.load() } }
             } else {
                 HStack { Text("Today"); Spacer(); Text(Mileage.miles(m.today)).monospacedDigit().foregroundStyle(.secondary) }
-                HStack(alignment: .bottom, spacing: 2) {
-                    let peak = max(m.todayHours.max() ?? 0, 0.001)
-                    ForEach(Array(m.todayHours.enumerated()), id: \.offset) { _, v in
-                        RoundedRectangle(cornerRadius: 2).fill(.tint).frame(width: 8, height: max(2, 40 * v / peak))
-                    }
-                }
-                .frame(height: 40, alignment: .bottom)
+                HistoryChart(values: m.todayHours, peak: max(m.todayHours.max() ?? 0, 0.001), color: .tint, slots: 24)
                 Divider()
                 ForEach([m.thisMac, m.allMacs.flatMap { ($0.available == true && ($0.macs ?? 0) > 1) ? $0 : nil }].compactMap { $0 }, id: \.scope) { row in
                     VStack(alignment: .leading, spacing: Space.xs) {
