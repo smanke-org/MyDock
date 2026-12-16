@@ -55,6 +55,7 @@ struct SettingsView: View {
             case .general: GeneralSettings()
             case .dock: DockStyleSettings()
             case .items: ItemsSettings()
+            case .accounts: AccountsSettings()
             case .appearance: AppearanceSettings()
             }
         }
@@ -64,7 +65,7 @@ struct SettingsView: View {
 
 /// The Settings tabs. General comes first. Snapshot mode walks through every case.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, dock, items, appearance
+    case general, dock, items, accounts, appearance
 
     var id: String { rawValue }
 
@@ -73,6 +74,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: "General"
         case .dock: "Dock"
         case .items: "Items"
+        case .accounts: "Accounts"
         case .appearance: "Appearance"
         }
     }
@@ -82,6 +84,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .dock: "dock.rectangle"
         case .items: "square.grid.2x2"
+        case .accounts: "key.fill"
         case .appearance: "paintpalette"
         }
     }

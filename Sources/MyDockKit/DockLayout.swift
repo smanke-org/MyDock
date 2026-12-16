@@ -38,6 +38,10 @@ public enum WidgetKind: String, Codable, CaseIterable, Sendable {
     case worldClock, calendar, reminders, weather, nowPlaying, systemStats, toggles, audio
     case pomodoro, water, progress, notes, emoji, colorPicker, converter, voiceMemo, photos, mail
     case clipboard, screenshots, batteries, toolhud
+    case github, linear, supabase, plausible, shopify, resend, dub, polar, dodo, datafast, dropbox, revenue
+
+    /// The online service a widget shows, if any.
+    public var service: ServiceKind? { ServiceKind(rawValue: rawValue) }
 
     /// Widgets that open a panel when clicked.
     public var opensPanel: Bool { ![.clock, .date].contains(self) }
@@ -171,13 +175,15 @@ public struct DockLayout: Codable, Equatable, Sendable {
     /// Files held on the File Shelf, by path.
     public var shelf: [String] = []
     public var widgets = WidgetData()
+    /// Online services: settings only. Keys are in the Keychain.
+    public var services: [ServiceKind: ServiceConfig] = [:]
 
     public init(profiles: [DockProfile]) {
         self.profiles = profiles
         activeProfile = profiles[0].id
     }
 
-    private enum CodingKeys: String, CodingKey { case profiles, activeProfile, version, displays, hiddenDisplays, bookmarks, shelf, widgets }
+    private enum CodingKeys: String, CodingKey { case profiles, activeProfile, version, displays, hiddenDisplays, bookmarks, shelf, widgets, services }
 
     // Older files lack the newer keys.
     public init(from decoder: Decoder) throws {
@@ -190,6 +196,7 @@ public struct DockLayout: Codable, Equatable, Sendable {
         bookmarks = try c.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
         shelf = try c.decodeIfPresent([String].self, forKey: .shelf) ?? []
         widgets = try c.decodeIfPresent(WidgetData.self, forKey: .widgets) ?? WidgetData()
+        services = try c.decodeIfPresent([ServiceKind: ServiceConfig].self, forKey: .services) ?? [:]
     }
 
     /// Which profile a display shows, or nil for no bar.

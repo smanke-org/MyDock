@@ -34,6 +34,8 @@ extension WidgetKind {
         case .screenshots: "Screenshots"
         case .batteries: "Batteries"
         case .toolhud: "ToolHUD"
+        case .revenue: "Revenue"
+        default: service?.title ?? rawValue
         }
     }
 
@@ -68,6 +70,16 @@ extension WidgetKind {
         case .screenshots: "camera.viewfinder"
         case .batteries: "battery.75percent"
         case .toolhud: "circle.grid.cross"
+        case .revenue: "dollarsign.circle.fill"
+        case .github: "chevron.left.forwardslash.chevron.right"
+        case .linear: "line.3.horizontal.decrease.circle"
+        case .supabase: "cylinder.split.1x2"
+        case .plausible, .datafast: "chart.line.uptrend.xyaxis"
+        case .shopify: "bag.fill"
+        case .resend: "paperplane.fill"
+        case .dub: "link"
+        case .polar, .dodo: "creditcard.fill"
+        case .dropbox: "shippingbox.fill"
         }
     }
 }
@@ -109,6 +121,8 @@ struct WidgetTile: View {
         case .nowPlaying: NowPlayingFace(size: size)
         case .calendar: CalendarFace(size: size)
         case .batteries: BatteriesFace(size: size)
+        case .revenue: RevenueFace(model: model, size: size)
+        case _ where kind.service != nil: ServiceFace(model: model, kind: kind.service!, size: size)
         default:
             SymbolTile(symbol: kind.symbol, size: size)
                 .overlay(alignment: .topTrailing) {
@@ -153,7 +167,9 @@ struct WidgetTile: View {
         case .screenshots: ScreenshotsPanel()
         case .batteries: BatteriesPanel()
         case .toolhud: ToolHUDPanel()
-        case .clock, .date: EmptyView()
+        case .revenue: RevenuePanel(model: model)
+        case _ where kind.service != nil: ServicePanel(model: model, kind: kind.service!)
+        default: EmptyView()
         }
     }
 }

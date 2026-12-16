@@ -128,11 +128,11 @@ Status: done
 ### S-050 Add an account
 As the user, in Settings › Accounts I paste an API key for a service; it is stored in the Keychain and tested.
 Screens: settings-accounts
-Status: todo
+Status: done
 
 ### S-051…S-061 GitHub (notifications, PRs), Linear (my issues), Supabase (project health), Plausible (visitors today), Shopify (orders/revenue today), Resend (emails sent), Dub (link clicks), Polar (revenue), Dodo Payments (revenue), DataFast (visitors), Dropbox (recent files).
 Each: [self] shows a value from the API or a clear error; refresh interval in Settings.
-Status: todo
+Status: done
 
 ## M6 System and polish
 - S-070 Menu bar item + Dock-menu preferences + Settings General tab first, resizable.

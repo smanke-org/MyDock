@@ -143,6 +143,25 @@ enum SelfTest {
             let fake = OwnApp(name: "Nope", bundleID: "com.example.not-installed", repo: "x")
             check("S-040 a missing app says so", await fake.run(["status"], as: OwnApp.Ignored.self) == .failure(.notInstalled))
 
+            // M5: keys go to a test-only Keychain service here.
+            check("S-050 test copies use their own Keychain", Keychain.service.hasSuffix(".test"))
+            Keychain.write("abc", for: "selftest")
+            check("S-050 a key is saved and read back", Keychain.read("selftest") == "abc")
+            Keychain.delete("selftest")
+            check("S-050 a removed key is gone", Keychain.read("selftest") == nil)
+            Keychain.delete("github")
+            await ServiceReports.shared.refresh(.github, model: model, force: true)
+            check("S-051 a service without a key asks for one", ServiceReports.shared.errors[.github]?.contains("Settings › Accounts") == true)
+            Keychain.write("not-a-real-token", for: "github")
+            await ServiceReports.shared.refresh(.github, model: model, force: true)
+            check("S-051 a bad key is reported plainly", ServiceReports.shared.errors[.github]?.contains("turned the key down") == true,
+                  ServiceReports.shared.errors[.github] ?? "no error")
+            Keychain.delete("github")
+            Keychain.write("x", for: "plausible")
+            await ServiceReports.shared.refresh(.plausible, model: model, force: true)
+            check("S-054 a missing site is asked for", ServiceReports.shared.errors[.plausible]?.contains("Site domain") == true)
+            Keychain.delete("plausible")
+
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }
