@@ -66,7 +66,7 @@ struct DockBackground: View {
             case .solid: shape.fill(.background)
             }
         }
-        .overlay { shape.strokeBorder(.separator, lineWidth: 0.5) }
+        .overlay { shape.strokeBorder(.separator, lineWidth: 1) }
         .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
     }
 }
