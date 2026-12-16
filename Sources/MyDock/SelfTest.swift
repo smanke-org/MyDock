@@ -25,7 +25,7 @@ enum SelfTest {
             let panel = DockController.shared.panel
             check("S-001 the dock panel is on screen", panel?.isVisible == true)
             check("S-001 the panel never activates the app", panel?.styleMask.contains(.nonactivatingPanel) == true)
-            if let panel, let screen = NSScreen.main {
+            if let panel, let screen = panel.screen {
                 check("S-001 the bar sits above the macOS Dock", panel.frame.minY >= screen.visibleFrame.minY,
                       "\(panel.frame) vs \(screen.visibleFrame)")
             }
