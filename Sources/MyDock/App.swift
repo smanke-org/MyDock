@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         SettingsWindow.shared.model = model
         DockController.shared.start(model: model)
+        WaterReminder.shared.schedule(model: model)
         Hotkey.shared.register { DockController.shared.toggle() }
         SelfTest.runIfRequested(model: model)
         Snapshot.runIfRequested(model: model)

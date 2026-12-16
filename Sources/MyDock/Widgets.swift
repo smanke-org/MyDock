@@ -12,6 +12,24 @@ extension WidgetKind {
         case .downloads: "Downloads"
         case .search: "Search"
         case .switcher: "App Switcher"
+        case .worldClock: "World Clocks"
+        case .calendar: "Calendar & Meetings"
+        case .reminders: "Reminders & Todos"
+        case .weather: "Weather"
+        case .nowPlaying: "Now Playing"
+        case .systemStats: "System Stats"
+        case .toggles: "Quick Toggles"
+        case .audio: "Sound"
+        case .pomodoro: "Pomodoro"
+        case .water: "Drink Water"
+        case .progress: "Progress"
+        case .notes: "Notes"
+        case .emoji: "Emoji"
+        case .colorPicker: "Color Picker"
+        case .converter: "Converter"
+        case .voiceMemo: "Voice Memos"
+        case .photos: "Photos"
+        case .mail: "Mail"
         }
     }
 
@@ -24,6 +42,24 @@ extension WidgetKind {
         case .downloads: "arrow.down.circle.fill"
         case .search: "magnifyingglass"
         case .switcher: "square.stack.3d.up.fill"
+        case .worldClock: "globe"
+        case .calendar: "calendar"
+        case .reminders: "checklist"
+        case .weather: "cloud.sun.fill"
+        case .nowPlaying: "music.note"
+        case .systemStats: "cpu"
+        case .toggles: "switch.2"
+        case .audio: "speaker.wave.2.fill"
+        case .pomodoro: "timer"
+        case .water: "drop.fill"
+        case .progress: "chart.bar.fill"
+        case .notes: "note.text"
+        case .emoji: "face.smiling"
+        case .colorPicker: "eyedropper"
+        case .converter: "arrow.left.arrow.right"
+        case .voiceMemo: "mic.fill"
+        case .photos: "photo.on.rectangle"
+        case .mail: "envelope.fill"
         }
     }
 }
@@ -58,6 +94,12 @@ struct WidgetTile: View {
                 .frame(minWidth: size, minHeight: size)
                 .padding(.horizontal, kind == .clock ? Space.xs : 0)
             }
+        case .weather: WeatherFace(model: model, size: size)
+        case .pomodoro: PomodoroFace(model: model, size: size)
+        case .water: WaterFace(model: model, size: size)
+        case .systemStats: SystemStatsFace(size: size)
+        case .nowPlaying: NowPlayingFace(size: size)
+        case .calendar: CalendarFace(size: size)
         default:
             SymbolTile(symbol: kind.symbol, size: size)
                 .overlay(alignment: .topTrailing) {
@@ -80,6 +122,24 @@ struct WidgetTile: View {
         case .downloads: FolderStack(path: NSHomeDirectory() + "/Downloads", byDate: true)
         case .search: SearchPanel(model: model)
         case .switcher: SwitcherPanel(model: model)
+        case .worldClock: WorldClockPanel(model: model)
+        case .calendar: CalendarPanel()
+        case .reminders: RemindersPanel(model: model)
+        case .weather: WeatherPanel(model: model)
+        case .nowPlaying: NowPlayingPanel()
+        case .systemStats: SystemStatsPanel()
+        case .toggles: TogglesPanel()
+        case .audio: AudioPanel()
+        case .pomodoro: PomodoroPanel(model: model)
+        case .water: WaterPanel(model: model)
+        case .progress: ProgressPanel(model: model)
+        case .notes: NotesPanel(model: model)
+        case .emoji: EmojiPanel(model: model)
+        case .colorPicker: ColorPickerPanel(model: model)
+        case .converter: ConverterPanel(model: model)
+        case .voiceMemo: VoiceMemoPanel()
+        case .photos: PhotosPanel()
+        case .mail: MailPanel()
         case .clock, .date: EmptyView()
         }
     }
@@ -377,5 +437,29 @@ struct SwitcherPanel: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(Space.lg)
+    }
+}
+
+/// The calendar tile: today's date, with a dot when a meeting is coming up within the hour.
+struct CalendarFace: View {
+    let size: CGFloat
+    private var ev: Events { .shared }
+
+    var body: some View {
+        TimelineView(.everyMinute) { ctx in
+            let next = ev.events.first { $0.startDate > ctx.date && !$0.isAllDay }
+            VStack(spacing: 0) {
+                Image(systemName: "calendar").font(.system(size: size * 0.3)).foregroundStyle(.red)
+                if let next, next.startDate.timeIntervalSince(ctx.date) < 3600 {
+                    Text(next.startDate, format: .dateTime.hour().minute())
+                        .font(.system(size: size * 0.18, weight: .semibold)).monospacedDigit()
+                } else {
+                    Text("\(ev.events.filter { Calendar.current.isDateInToday($0.startDate) }.count) today")
+                        .font(.system(size: size * 0.16)).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: size, height: size)
+        }
+        .task { await ev.loadEvents() }
     }
 }

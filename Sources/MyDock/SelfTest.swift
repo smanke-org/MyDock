@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import MyDockKit
 
 /// Self-test for agents: runs the app's real functions on a /tmp layout,
@@ -28,7 +29,7 @@ enum SelfTest {
                 check("S-001 the bar sits above the macOS Dock", panel.frame.minY >= screen.visibleFrame.minY,
                       "\(panel.frame) vs \(screen.visibleFrame)")
             }
-            check("S-001 starter items", model.profile.items.count == 8)
+            check("S-001 starter items", model.profile.items.count == 12)
 
             // S-003 adding an app by URL
             let before = model.profile.items.count
@@ -97,6 +98,28 @@ enum SelfTest {
             search.run("Calculator") { found = $0 }
             for _ in 0..<40 where found.isEmpty { try? await Task.sleep(for: .seconds(0.25)) }
             check("S-015 search finds an app", found.contains { $0.lastPathComponent == "Calculator.app" }, "\(found.prefix(3))")
+
+            // M3
+            SystemStats.shared.sample()
+            try? await Task.sleep(for: .seconds(1))
+            SystemStats.shared.sample()
+            let st = SystemStats.shared
+            check("S-025 system stats read CPU, memory and disk", st.memoryUsed > 0 && st.diskTotal > 0 && st.cpu >= 0, "\(st.memoryUsed) \(st.diskTotal)")
+            Audio.shared.refresh()
+            check("S-027 sound lists output devices", !Audio.shared.outputs.isEmpty && Audio.shared.current != 0)
+            await Weather.shared.refresh(place: WeatherPlace(name: "Test", latitude: 40.7, longitude: -74), fahrenheit: true, force: true)
+            check("S-023 weather loads a forecast", Weather.shared.now != nil && !Weather.shared.days.isEmpty, Weather.shared.error ?? "")
+            let places = await Weather.search("Boston")
+            check("S-023 city search finds places", !places.isEmpty)
+            await Rates.shared.load()
+            check("S-034 exchange rates load", (Rates.shared.rates["EUR"] ?? 0) > 0, Rates.shared.error ?? "")
+            check("S-032 emoji list", EmojiPanel.all.count > 500, "\(EmojiPanel.all.count)")
+            model.layout.widgets.water.add()
+            check("S-029 a glass of water is counted", model.layout.widgets.water.today() == 1)
+            var ps = PomodoroState(); ps.start(now: Date(), model.layout.widgets.pomodoro)
+            check("S-028 Pomodoro starts at 25 minutes", abs(ps.remaining(at: Date(), model.layout.widgets.pomodoro) - 1500) < 2)
+            check("S-033 color formats", ColorPickerPanel.rgb("#FF8000") == "rgb(255, 128, 0)")
+            check("S-021 meeting links are found", { let e = EKEvent(eventStore: Events.shared.store); e.location = "https://us02web.zoom.us/j/123"; return Events.meetingLink(e) != nil }())
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

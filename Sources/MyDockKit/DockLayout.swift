@@ -35,6 +35,8 @@ public struct DockStyle: Codable, Equatable, Sendable {
 
 public enum WidgetKind: String, Codable, CaseIterable, Sendable {
     case clock, date, bookmarks, shelf, downloads, search, switcher
+    case worldClock, calendar, reminders, weather, nowPlaying, systemStats, toggles, audio
+    case pomodoro, water, progress, notes, emoji, colorPicker, converter, voiceMemo, photos, mail
 
     /// Widgets that open a panel when clicked.
     public var opensPanel: Bool { ![.clock, .date].contains(self) }
@@ -167,13 +169,14 @@ public struct DockLayout: Codable, Equatable, Sendable {
     public var bookmarks: [Bookmark] = []
     /// Files held on the File Shelf, by path.
     public var shelf: [String] = []
+    public var widgets = WidgetData()
 
     public init(profiles: [DockProfile]) {
         self.profiles = profiles
         activeProfile = profiles[0].id
     }
 
-    private enum CodingKeys: String, CodingKey { case profiles, activeProfile, version, displays, hiddenDisplays, bookmarks, shelf }
+    private enum CodingKeys: String, CodingKey { case profiles, activeProfile, version, displays, hiddenDisplays, bookmarks, shelf, widgets }
 
     // Older files lack the newer keys.
     public init(from decoder: Decoder) throws {
@@ -185,6 +188,7 @@ public struct DockLayout: Codable, Equatable, Sendable {
         hiddenDisplays = try c.decodeIfPresent(Set<String>.self, forKey: .hiddenDisplays) ?? []
         bookmarks = try c.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
         shelf = try c.decodeIfPresent([String].self, forKey: .shelf) ?? []
+        widgets = try c.decodeIfPresent(WidgetData.self, forKey: .widgets) ?? WidgetData()
     }
 
     /// Which profile a display shows, or nil for no bar.
@@ -234,6 +238,10 @@ public struct DockLayout: Codable, Equatable, Sendable {
             .widget(.shelf),
             .widget(.clock),
             .widget(.date),
+            .widget(.weather),
+            .widget(.calendar),
+            .widget(.nowPlaying),
+            .widget(.systemStats),
         ])])
     }
 

@@ -44,9 +44,15 @@ enum Snapshot {
                 model.layout.bookmarks = [Bookmark(title: "apple.com", url: "https://www.apple.com"),
                                           Bookmark(title: "github.com", url: "https://github.com")]
                 model.layout.shelf = ["/System/Applications/Calculator.app", "/System/Applications/TextEdit.app"]
+                model.layout.widgets.weatherPlace = WeatherPlace(name: "New York, United States", latitude: 40.71, longitude: -74.01)
+                model.layout.widgets.todos = [Todo(title: "Send the invoice"), Todo(title: "Book flights")]
+                model.layout.widgets.goals = [ProgressGoal(title: "Read 20 books", current: 13, target: 20)]
+                model.layout.widgets.notes = "Ideas for the weekend:\n- Farmers market\n- Finish the shelf"
+                model.layout.widgets.colors = ["#FF6B35", "#2E86AB", "#A23B72"]
+                await Weather.shared.refresh(place: model.layout.widgets.weatherPlace, fahrenheit: true, force: true)
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
-                    for kind in [WidgetKind.bookmarks, .shelf, .downloads, .switcher, .search] {
+                    for kind in WidgetKind.allCases where kind.opensPanel {
                         let host = NSHostingController(rootView: WidgetTile.panel(kind, model: model).themed())
                         let w = NSPanel(contentViewController: host)
                         w.styleMask = [.titled]

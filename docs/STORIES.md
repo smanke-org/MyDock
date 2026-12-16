@@ -114,7 +114,8 @@ Status: done
 
 ### S-020 Clocks — world clocks with city names; S-021 Calendar & meetings — next events, join button for video links (EventKit); S-022 Reminders & todos — check off Reminders, plus a local todo list; S-023 Weather — current + hourly (WeatherKit); S-024 Now playing — art, play/pause/skip (MediaRemote via `nowplaying` fallback); S-025 System stats — CPU, memory, disk, network, battery; S-026 Quick toggles — Dark Mode, Do Not Disturb, Wi‑Fi, Bluetooth, Caffeinate, hide desktop icons; S-027 Audio — output device and volume; S-028 Pomodoro — work/break timer with notification; S-029 Drink water — daily goal, +1 button, reminders; S-030 Progress — day/week/month/year and custom goals; S-031 Notes — quick note text; S-032 Emoji — searchable picker that copies; S-033 Color picker — screen sampler, hex/RGB copy, history; S-034 Converter — units and currencies (cached rates); S-035 Voice memo — record, list, play; S-036 Photos — rotating recent photo (PhotoKit); S-037 Mail — unread count, open Mail.
 Each widget: [snap] widget-<type> shows its compact and expanded states; [self] its data loads or shows a clear "needs permission" state.
-Status: todo
+Notes: weather and currency use Open-Meteo and open.er-api.com (free, no key); Now Playing reads Music and Spotify by AppleScript; Focus and Bluetooth open their settings (no public API to switch them).
+Status: done
 
 ## M4 Own apps
 
