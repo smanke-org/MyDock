@@ -135,9 +135,9 @@ Each: [self] shows a value from the API or a clear error; refresh interval in Se
 Status: done
 
 ## M6 System and polish
-- S-070 Menu bar item + Dock-menu preferences + Settings General tab first, resizable.
-- S-071 CLI + MCP (`mydock`), mydock:// URLs, ToolHUD menu hub.
-- S-072 Help, About window, appearance switch, updater, icon.
+- S-070 Menu bar item + Dock-menu preferences + Settings General tab first, resizable. (done)
+- S-071 CLI + MCP (`mydock`), mydock:// URLs, ToolHUD menu hub. (done, except the ToolHUD menu hub)
+- S-072 Help, About window, appearance switch, updater, icon. (done)
 
 ## Dropped
 - License keys, trials, upgrade prompts.
