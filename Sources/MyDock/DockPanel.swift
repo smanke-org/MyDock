@@ -66,6 +66,13 @@ final class DockController {
             let id = (note.object as AnyObject?).map(ObjectIdentifier.init)
             MainActor.assumeIsolated { DockController.shared.panelMoved(id) }
         }
+        SystemDock.shared.onChange = {
+            let c = DockController.shared
+            c.animatePlacement = true
+            c.place()
+            c.animatePlacement = false
+        }
+        SystemDock.shared.start()
         rebuild()
         observe()
     }
@@ -112,6 +119,7 @@ final class DockController {
     }
 
     private var placing = false
+    private var animatePlacement = false
 
     func place() {
         guard let model, !placing else { return }
@@ -120,8 +128,20 @@ final class DockController {
         for bar in bars {
             guard let screen = bar.screen else { continue }
             let style = model[profile: bar.pid].style
-            let frame = DockGeometry.frame(for: style, size: bar.host.fittingSize, screen: screen.frame, visible: screen.visibleFrame)
-            if bar.panel.frame != frame { bar.panel.setFrame(frame, display: true) }
+            let frame = DockGeometry.frame(for: style, size: bar.host.fittingSize, screen: screen.frame, visible: SystemDock.shared.usable(screen))
+            if bar.panel.frame != frame {
+                // Sliding aside for the macOS Dock (or back) animates; other moves are instant.
+                if animatePlacement, bar.panel.isVisible, bar.panel.frame.size == frame.size {
+                    let panel = bar.panel
+                    NSAnimationContext.runAnimationGroup { ctx in
+                        ctx.duration = 0.2
+                        ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                        panel.animator().setFrame(frame, display: true)
+                    }
+                } else {
+                    bar.panel.setFrame(frame, display: true)
+                }
+            }
             bar.panel.isMovableByWindowBackground = style.position == .floating
         }
     }
