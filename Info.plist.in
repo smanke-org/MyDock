@@ -7,7 +7,7 @@
 <key>CFBundleExecutable</key><string>MyDock</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0.3</string>
+<key>CFBundleShortVersionString</key><string>1.0.4</string>
 <key>CFBundleVersion</key><string>__BUILD__</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>The Calendar widget shows your upcoming events and meeting links.</string>
 <key>NSRemindersFullAccessUsageDescription</key><string>The Reminders widget lists and checks off your reminders.</string>
