@@ -28,7 +28,7 @@ struct DockTile: View {
                 AppIcon(path: path, size: size)
                     .overlay(alignment: .bottom) {
                         if model.running.contains(bundle) {
-                            Circle().fill(.primary).frame(width: 4, height: 4).offset(y: Space.sm)
+                            Circle().fill(.primary).frame(width: 4, height: 4).alignmentGuide(.bottom) { $0[.top] - Space.xs }
                         }
                     }
             }
