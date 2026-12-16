@@ -23,7 +23,7 @@ Requires macOS 27 or later. Free.
 <p align="center"><img src="docs/images/widget-weather-light.jpg" width="420" alt="The Weather widget's panel with today's conditions and the coming days"></p>
 
 - **Online services.** GitHub, Linear, Supabase, Plausible, Shopify, Resend, Dub, Polar, Dodo Payments, DataFast and Dropbox widgets, plus a Revenue widget that adds up today's sales. Keys stay in your Keychain.
-- **Works with my other apps.** Clipboard (PasteLens), Screenshots (SnagAnything), Batteries (BatteryLens) and ToolHUD widgets.
+- **Works with my other apps.** Clipboard (PasteLens), Screenshots (SnagAnything), Batteries (BatteryLens), Mouse Mileage (M3 Tracker) and ToolHUD widgets.
 - **Profiles and displays.** Several docks with their own items and look; a different one on each display, or none.
 - **Your look.** Bottom, left, right or floating; icon size, glass, clear or solid, tint, corner radius, a wallpaper, auto-hide.
 

@@ -85,7 +85,7 @@ enum Help {
             ]),
             .text("Calendar, Reminders, Photos, Voice Memos, Mail and Now Playing ask for permission the first time you open them. If you said no, the widget has a button to the right page of System Settings."),
             .text("Weather comes from Open-Meteo and exchange rates from open.er-api.com. Neither needs an account. Weather sends only the city you choose."),
-            .tip("Clipboard, Screenshots, Batteries and ToolHUD use PasteLens, SnagAnything, BatteryLens and ToolHUD. Each widget offers to open its app, or to get it if it isn't installed."),
+            .tip("Clipboard, Screenshots, Batteries, Mouse Mileage and ToolHUD use PasteLens, SnagAnything, BatteryLens, M3 Tracker and ToolHUD. Each widget offers to open its app, or to get it if it isn't installed."),
         ]),
         HelpTopic(id: "accounts", title: "Online Services", symbol: "key.fill", blocks: [
             .text("GitHub, Linear, Supabase, Plausible, Shopify, Resend, Dub, Polar, Dodo Payments, DataFast and Dropbox widgets need a key from that service. In Settings › Accounts, click \"Get a key\", make one on the service's site, paste it and click Save. Test Connection shows what the widget will show."),

@@ -34,6 +34,7 @@ extension WidgetKind {
         case .clipboard: "Clipboard"
         case .screenshots: "Screenshots"
         case .batteries: "Batteries"
+        case .mileage: "Mouse Mileage"
         case .toolhud: "ToolHUD"
         case .revenue: "Revenue"
         default: service?.title ?? rawValue
@@ -71,6 +72,7 @@ extension WidgetKind {
         case .clipboard: "doc.on.clipboard"
         case .screenshots: "camera.viewfinder"
         case .batteries: "battery.75percent"
+        case .mileage: "computermouse"
         case .toolhud: "circle.grid.cross"
         case .revenue: "dollarsign.circle.fill"
         case .github: "chevron.left.forwardslash.chevron.right"
@@ -124,6 +126,7 @@ struct WidgetTile: View {
         case .nowPlaying: NowPlayingFace(size: size)
         case .calendar: CalendarFace(size: size)
         case .batteries: BatteriesFace(size: size)
+        case .mileage: MileageFace(size: size)
         case .revenue: RevenueFace(model: model, size: size)
         case _ where kind.service != nil: ServiceFace(model: model, kind: kind.service!, size: size)
         default:
@@ -170,6 +173,7 @@ struct WidgetTile: View {
         case .clipboard: ClipboardPanel()
         case .screenshots: ScreenshotsPanel()
         case .batteries: BatteriesPanel()
+        case .mileage: MileagePanel()
         case .toolhud: ToolHUDPanel()
         case .revenue: RevenuePanel(model: model)
         case _ where kind.service != nil: ServicePanel(model: model, kind: kind.service!)

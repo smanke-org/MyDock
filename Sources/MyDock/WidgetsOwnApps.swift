@@ -12,6 +12,7 @@ struct OwnApp: Sendable {
     static let pasteLens = OwnApp(name: "PasteLens", bundleID: "com.smanke.PasteLens", repo: "PasteLens")
     static let snag = OwnApp(name: "SnagAnything", bundleID: "com.smanke.CaptureLens", repo: "SnagAnything")
     static let batteryLens = OwnApp(name: "BatteryLens", bundleID: "com.smanke.BatteryLens", repo: "BatteryLens")
+    static let m3 = OwnApp(name: "M3 Tracker", bundleID: "com.smanke.MouseMileage", repo: "M3")
     static let toolHUD = OwnApp(name: "ToolHUD", bundleID: "com.smanke.ToolHUD", repo: "ToolHUD")
 
     enum Failure: Error, Equatable { case notInstalled, notRunning, failed(String) }
@@ -360,6 +361,114 @@ struct BatteriesPanel: View {
         .padding(Space.lg)
         .frame(width: 320)
         .task { await b.load(force: true) }
+    }
+}
+
+// MARK: Mouse Mileage (M3 Tracker)
+
+nonisolated struct MileageTotals: Decodable, Sendable {
+    nonisolated struct Row: Decodable, Sendable {
+        var scope: String; var miles: Double?; var scrollMiles: Double?
+        var leftClicks: Int?; var rightClicks: Int?; var keystrokes: Int?; var macs: Int?; var available: Bool?
+    }
+    var totals: [Row]
+}
+
+nonisolated struct MileageHistory: Decodable, Sendable {
+    nonisolated struct Bucket: Decodable, Sendable { var miles: Double; var scrollMiles: Double }
+    var buckets: [Bucket]
+}
+
+@Observable
+@MainActor
+final class Mileage {
+    static let shared = Mileage()
+    var thisMac: MileageTotals.Row?
+    var allMacs: MileageTotals.Row?
+    /// Pointer miles per hour today, every Mac combined.
+    var todayHours: [Double] = []
+    var failure: OwnApp.Failure?
+
+    /// The total the face shows: All Macs when several Macs sync, else this Mac's.
+    var headline: MileageTotals.Row? { (allMacs?.available == true && (allMacs?.macs ?? 0) > 1) ? allMacs : thisMac }
+    var today: Double { todayHours.reduce(0, +) }
+
+    func load() async {
+        switch await OwnApp.m3.run(["totals", "show"], as: MileageTotals.self) {
+        case .success(let r):
+            thisMac = r.totals.first { $0.scope == "This Mac" }
+            allMacs = r.totals.first { $0.scope == "All Macs" }
+            failure = nil
+        case .failure(let f):
+            failure = f
+            return
+        }
+        if case .success(let h) = await OwnApp.m3.run(["history", "show", "--chart", "today"], as: MileageHistory.self) {
+            todayHours = h.buckets.map(\.miles)
+        }
+    }
+
+    static func miles(_ m: Double?) -> String {
+        guard let m else { return "—" }
+        return m.formatted(.number.precision(.fractionLength(m < 10 ? 2 : 1))) + " mi"
+    }
+}
+
+struct MileageFace: View {
+    let size: CGFloat
+    private var m: Mileage { .shared }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: "computermouse").font(.system(size: size * 0.2)).foregroundStyle(.secondary)
+            Text(m.headline?.miles.map { $0.formatted(.number.precision(.fractionLength($0 < 100 ? 1 : 0))) } ?? "—")
+                .font(.system(size: size * 0.26, weight: .semibold, design: .rounded)).monospacedDigit()
+                .minimumScaleFactor(0.6).lineLimit(1)
+            Text("miles").font(.system(size: size * 0.14)).foregroundStyle(.secondary)
+        }
+        .frame(width: size, height: size)
+        .task {
+            while !Task.isCancelled {
+                await m.load()
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
+    }
+}
+
+struct MileagePanel: View {
+    private var m: Mileage { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            Text("Mouse Mileage").font(.headline)
+            if let f = m.failure {
+                OwnAppProblem(app: .m3, failure: f) { Task { await m.load() } }
+            } else {
+                HStack { Text("Today"); Spacer(); Text(Mileage.miles(m.today)).monospacedDigit().foregroundStyle(.secondary) }
+                HStack(alignment: .bottom, spacing: 2) {
+                    let peak = max(m.todayHours.max() ?? 0, 0.001)
+                    ForEach(Array(m.todayHours.enumerated()), id: \.offset) { _, v in
+                        RoundedRectangle(cornerRadius: 2).fill(.tint).frame(width: 8, height: max(2, 40 * v / peak))
+                    }
+                }
+                .frame(height: 40, alignment: .bottom)
+                Divider()
+                ForEach([m.thisMac, m.allMacs.flatMap { ($0.available == true && ($0.macs ?? 0) > 1) ? $0 : nil }].compactMap { $0 }, id: \.scope) { row in
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(row.scope == "All Macs" ? "All Macs (\(row.macs ?? 0))" : "This Mac").font(.subheadline.weight(.semibold))
+                        HStack { Text("Pointer"); Spacer(); Text(Mileage.miles(row.miles)).monospacedDigit().foregroundStyle(.secondary) }
+                        HStack { Text("Scrolled"); Spacer(); Text(Mileage.miles(row.scrollMiles)).monospacedDigit().foregroundStyle(.secondary) }
+                        HStack { Text("Clicks"); Spacer(); Text(((row.leftClicks ?? 0) + (row.rightClicks ?? 0)).formatted()).monospacedDigit().foregroundStyle(.secondary) }
+                        HStack { Text("Keystrokes"); Spacer(); Text((row.keystrokes ?? 0).formatted()).monospacedDigit().foregroundStyle(.secondary) }
+                    }
+                }
+                Button("Open Charts") { Task { await OwnApp.m3.run(["charts", "open", "by-day"]) } }
+            }
+        }
+        .padding(Space.lg)
+        .frame(width: 300)
+        .task { await m.load() }
     }
 }
 
