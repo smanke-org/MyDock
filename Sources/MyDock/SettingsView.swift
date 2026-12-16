@@ -94,7 +94,21 @@ struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
     @State private var newName = ""
 
+    @Bindable private var settings = AppSettings.shared
+
     var body: some View {
+        Section {
+            Toggle("Show in Dock", isOn: $settings.showInDock)
+            Toggle("Show in menu bar", isOn: $settings.showInMenuBar)
+            AppearancePicker(onChange: {})
+            Toggle("Ask before quitting", isOn: $settings.confirmQuit)
+        } header: {
+            Text("MyDock")
+        } footer: {
+            if !settings.showInDock && !settings.showInMenuBar {
+                Caption(AppPresence.hiddenEverywhereNote(appName: "MyDock", settingsName: "Settings"))
+            }
+        }
         Section("Displays") {
             ForEach(NSScreen.screens, id: \.displayID) { screen in
                 let isMain = screen == NSScreen.screens.first
@@ -133,6 +147,7 @@ struct GeneralSettings: View {
                 }
             }
         }
+        UpdateSections()
     }
 }
 
