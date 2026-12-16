@@ -121,6 +121,28 @@ enum SelfTest {
             check("S-033 color formats", ColorPickerPanel.rgb("#FF8000") == "rgb(255, 128, 0)")
             check("S-021 meeting links are found", { let e = EKEvent(eventStore: Events.shared.store); e.location = "https://us02web.zoom.us/j/123"; return Events.meetingLink(e) != nil }())
 
+            // M4: read-only calls into the other apps, only those installed and running.
+            for app in [OwnApp.pasteLens, .snag, .batteryLens, .toolHUD] where app.isInstalled {
+                let running = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == app.bundleID }
+                guard running else { print("SKIP \(app.name) is not running"); continue }
+                switch app.name {
+                case "PasteLens":
+                    let r = await app.run(["clips", "list", "--limit", "3"], as: ClipList.self)
+                    check("S-040 clipboard lists PasteLens clippings", (try? r.get())?.clips.isEmpty == false)
+                case "SnagAnything":
+                    let r = await app.run(["captures", "list", "--limit", "3"], as: CaptureList.self)
+                    check("S-041 screenshots list SnagAnything captures", (try? r.get()) != nil)
+                case "BatteryLens":
+                    await Batteries.shared.load(force: true)
+                    check("S-042 batteries list BatteryLens devices", !Batteries.shared.devices.isEmpty && Batteries.shared.failure == nil)
+                default:
+                    let r = await app.run(["buttons", "list"], as: HUDButtons.self)
+                    check("S-043 ToolHUD lists its buttons", (try? r.get())?.buttons.isEmpty == false)
+                }
+            }
+            let fake = OwnApp(name: "Nope", bundleID: "com.example.not-installed", repo: "x")
+            check("S-040 a missing app says so", await fake.run(["status"], as: OwnApp.Ignored.self) == .failure(.notInstalled))
+
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }

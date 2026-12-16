@@ -37,6 +37,7 @@ public enum WidgetKind: String, Codable, CaseIterable, Sendable {
     case clock, date, bookmarks, shelf, downloads, search, switcher
     case worldClock, calendar, reminders, weather, nowPlaying, systemStats, toggles, audio
     case pomodoro, water, progress, notes, emoji, colorPicker, converter, voiceMemo, photos, mail
+    case clipboard, screenshots, batteries, toolhud
 
     /// Widgets that open a panel when clicked.
     public var opensPanel: Bool { ![.clock, .date].contains(self) }

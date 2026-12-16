@@ -30,6 +30,10 @@ extension WidgetKind {
         case .voiceMemo: "Voice Memos"
         case .photos: "Photos"
         case .mail: "Mail"
+        case .clipboard: "Clipboard"
+        case .screenshots: "Screenshots"
+        case .batteries: "Batteries"
+        case .toolhud: "ToolHUD"
         }
     }
 
@@ -60,6 +64,10 @@ extension WidgetKind {
         case .voiceMemo: "mic.fill"
         case .photos: "photo.on.rectangle"
         case .mail: "envelope.fill"
+        case .clipboard: "doc.on.clipboard"
+        case .screenshots: "camera.viewfinder"
+        case .batteries: "battery.75percent"
+        case .toolhud: "circle.grid.cross"
         }
     }
 }
@@ -100,6 +108,7 @@ struct WidgetTile: View {
         case .systemStats: SystemStatsFace(size: size)
         case .nowPlaying: NowPlayingFace(size: size)
         case .calendar: CalendarFace(size: size)
+        case .batteries: BatteriesFace(size: size)
         default:
             SymbolTile(symbol: kind.symbol, size: size)
                 .overlay(alignment: .topTrailing) {
@@ -140,6 +149,10 @@ struct WidgetTile: View {
         case .voiceMemo: VoiceMemoPanel()
         case .photos: PhotosPanel()
         case .mail: MailPanel()
+        case .clipboard: ClipboardPanel()
+        case .screenshots: ScreenshotsPanel()
+        case .batteries: BatteriesPanel()
+        case .toolhud: ToolHUDPanel()
         case .clock, .date: EmptyView()
         }
     }

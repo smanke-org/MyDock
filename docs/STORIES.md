@@ -121,7 +121,7 @@ Status: done
 
 ### S-040 Clipboard (PasteLens), S-041 Screenshots (SnagAnything), S-042 Battery devices (BatteryLens), S-043 ToolHUD ring launch
 Each uses the app's CLI or URL scheme, shows "Install <app>" when missing.
-Status: todo
+Status: done
 
 ## M5 Online services
 
