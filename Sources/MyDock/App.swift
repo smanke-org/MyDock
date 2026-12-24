@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppPresence.followWindows()
         AppAppearance.start()
         SettingsWindow.shared.model = model
         AppPresence.applyDock()

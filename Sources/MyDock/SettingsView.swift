@@ -25,6 +25,7 @@ final class SettingsWindow {
             window = w
         }
         (window?.contentViewController as? SettingsTabs)?.select(model.settingsTab)
+        AppPresence.willShowWindow()
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
         if window?.frameAutosaveName.isEmpty == false, window?.frame.origin == .zero { window?.center() }
@@ -145,6 +146,11 @@ struct GeneralSettings: View {
     var body: some View {
         Section {
             Toggle("Show in Dock", isOn: $settings.showInDock)
+            if !settings.showInDock {
+                Text(AppPresence.dockNote)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Toggle("Show in menu bar", isOn: $settings.showInMenuBar)
             AppearancePicker(onChange: {})
             Toggle("Ask before quitting", isOn: $settings.confirmQuit)
